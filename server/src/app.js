@@ -5,6 +5,7 @@ const compression = require('compression')
 const mongoSanitize = require('express-mongo-sanitize')
 
 const routes = require('./routes')
+const publicPages = require('./routes/publicPages')
 const errorHandler = require('./middleware/errorHandler')
 
 const app = express()
@@ -45,6 +46,7 @@ app.use((req, res, next) => {
   next()
 })
 
+app.use(publicPages)
 app.use('/api', routes)
 app.use(errorHandler)
 

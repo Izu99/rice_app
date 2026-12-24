@@ -288,3 +288,13 @@ test('prices and shop listings do not leak email addresses', async () => {
 test('health says ok only with a database', async () => {
   assert.equal((await api.call('GET', '/health')).status, 200)
 })
+
+test('the home, privacy and terms pages open without logging in', async () => {
+  const root = api.url.replace(/\/api$/, '')
+  for (const [path, words] of [['/', 'management app for rice mills'], ['/privacy', 'What we collect'], ['/terms', 'keeping your account']]) {
+    const r = await fetch(root + path)
+    assert.equal(r.status, 200, path)
+    assert.match(r.headers.get('content-type'), /text\/html/)
+    assert.ok((await r.text()).includes(words), path)
+  }
+})

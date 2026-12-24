@@ -91,7 +91,7 @@ const start = async (apiPort = 0) => {
     fs.rmSync(folder, { recursive: true, force: true })
   }
 
-  return { call, stop, mongoose, model: (name) => mongoose.model(name) }
+  return { url: base, call, stop, mongoose, model: (name) => mongoose.model(name) }
 }
 
 let phones = 0
