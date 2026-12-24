@@ -283,4 +283,29 @@ class EnStrings {
   static const String dailyReportTitle = 'Daily Report';
   static const String customerReport = 'Customer Report';
   static const String stockReport = 'Stock Report';
+  static const String sessionExpired =
+      'Your login has ended. Please log in again.';
+  static const String googleCancelled =
+      'Google sign-in was cancelled, or is not set up for this app yet. You can use your phone number and password.';
+  static const String googleNotAvailable =
+      'Google sign-in is not available now. Please use your phone number and password.';
+  static const String forgotPasswordHelp =
+      'Please call the ricemill support team. They will set a new password for you.';
+  static const String passwordRequired =
+      'Password is required';
+  static const String passwordTooShort =
+      'Password must be at least 8 characters';
+  static const String ok =
+      'OK';
+  static const String stockUpdated = 'Saved. The stock is updated.';
+  static const String fillSaleDetails =
+      'Choose an item and enter the weight and price';
+  static const String checkMilling = 'Check the paddy weight, bags and rice weight';
+  static const String givenWhenSaved = 'Given when saved';
+  static const String weighedRice = 'Rice that came out';
+  static const String weighedBrokenRice = 'Broken rice';
+  static const String outputTooMuch = 'More than the paddy that went in';
+  static const String payingNow = 'Paying now';
+  static const String receivingNow = 'Receiving now';
+  static const String fullReport = 'Full report';
 }

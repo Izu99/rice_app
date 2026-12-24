@@ -47,6 +47,8 @@ const ExpenseSchema = new mongoose.Schema({
     ref: 'User',
     required: [true, 'User ID is required']
   },
+  // The app's id for this entry, so that a retry is not saved twice
+  clientId: String,
   isActive: {
     type: Boolean,
     default: true
@@ -56,8 +58,10 @@ const ExpenseSchema = new mongoose.Schema({
 })
 
 // Indexes
-ExpenseSchema.index({ companyId: 1 })
-ExpenseSchema.index({ expenseDate: -1 })
-ExpenseSchema.index({ category: 1 })
+ExpenseSchema.index({ companyId: 1, expenseDate: -1 })
+
+ExpenseSchema.index({ companyId: 1, clientId: 1 }, {
+  unique: true, partialFilterExpression: { clientId: { $type: 'string' } }
+})
 
 module.exports = mongoose.model('Expense', ExpenseSchema)

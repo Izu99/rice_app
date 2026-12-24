@@ -32,7 +32,8 @@ class AuthRepositoryImpl implements AuthRepository {
       final authResponse =
           await remoteDataSource.login(identifier: phone, password: password);
       await tokenStorage.saveToken(authResponse.accessToken);
-      await tokenStorage.saveRefreshToken(authResponse.refreshToken);
+
+      await tokenStorage.saveIdentifier(rememberMe ? phone : null);
 
       final userEntity = authResponse.user.toEntity();
       await tokenStorage.saveUser(userEntity);
@@ -49,7 +50,7 @@ class AuthRepositoryImpl implements AuthRepository {
         return Left(AuthFailure(message: e.message, code: e.statusCode));
       }
       if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -63,7 +64,6 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       final authResponse = await remoteDataSource.googleLogin(idToken: idToken);
       await tokenStorage.saveToken(authResponse.accessToken);
-      await tokenStorage.saveRefreshToken(authResponse.refreshToken);
 
       final userEntity = authResponse.user.toEntity();
       await tokenStorage.saveUser(userEntity);
@@ -78,7 +78,7 @@ class AuthRepositoryImpl implements AuthRepository {
         return Left(AuthFailure(message: e.message, code: e.statusCode));
       }
       if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -100,7 +100,6 @@ class AuthRepositoryImpl implements AuthRepository {
           companyId: companyId,
           role: role);
       await tokenStorage.saveToken(authResponse.accessToken);
-      await tokenStorage.saveRefreshToken(authResponse.refreshToken);
 
       final userEntity = authResponse.user.toEntity();
       await tokenStorage.saveUser(userEntity);
@@ -120,49 +119,46 @@ class AuthRepositoryImpl implements AuthRepository {
       }
       if (e is NetworkException) return const Left(NetworkFailure());
       if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
   @override
   Future<Either<Failure, void>> logout() async {
     await tokenStorage.clearAll();
-    if (await networkInfo.isConnected) {
-      remoteDataSource.logout().catchError((e) => false);
-    }
     return const Right(null);
   }
 
   @override
   Future<Either<Failure, bool>> isLoggedIn() async {
     final token = await tokenStorage.getToken();
-    final user = await tokenStorage.getUser();
+    final user = tokenStorage.getUser();
     return Right(token != null && token.isNotEmpty && user != null);
   }
 
   @override
+  UserEntity? get cachedUser => tokenStorage.getUser();
+
+  @override
+  CompanyModel? get cachedCompany => tokenStorage.getCompany();
+
+  @override
+  String? get savedIdentifier => tokenStorage.savedIdentifier;
+
+  @override
   Future<Either<Failure, UserEntity>> getCurrentUser() async {
-    // Check local storage first
-    final cachedUser = await tokenStorage.getUser();
-
-    if (!await networkInfo.isConnected) {
-      if (cachedUser != null) return Right(cachedUser);
-      return const Left(NetworkFailure(message: 'No internet connection'));
-    }
-
+    final cached = tokenStorage.getUser();
     try {
-      final remoteUser = await remoteDataSource.getCurrentUser();
-      final userEntity = remoteUser.toEntity();
-      await tokenStorage.saveUser(userEntity);
-      return Right(userEntity);
+      final user = (await remoteDataSource.getCurrentUser()).toEntity();
+      await tokenStorage.saveUser(user);
+      return Right(user);
     } catch (e) {
-      if (cachedUser != null) return Right(cachedUser);
-
-      if (e is AuthException) {
-        return Left(AuthFailure(message: e.message, code: e.statusCode));
+      // Without a connection the last known user is right; without a login
+      // it is not.
+      if (cached != null && !(e is AuthException && e.statusCode == 401)) {
+        return Right(cached);
       }
-      if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -181,7 +177,7 @@ class AuthRepositoryImpl implements AuthRepository {
     } catch (e) {
       if (e is AuthException) return Left(AuthFailure(message: e.message));
       if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -192,88 +188,17 @@ class AuthRepositoryImpl implements AuthRepository {
       return const Left(NetworkFailure(message: 'No internet connection'));
     }
     try {
-      await remoteDataSource.changePassword(
+      // The old token ends with the old password.
+      final token = await remoteDataSource.changePassword(
           currentPassword: currentPassword, newPassword: newPassword);
+      await tokenStorage.saveToken(token);
       return const Right(true);
     } catch (e) {
       if (e is AuthException) {
         return Left(AuthFailure(message: e.message, code: e.statusCode));
       }
       if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
-    }
-  }
-
-  @override
-  Future<Either<Failure, bool>> requestPasswordReset(String phone) async {
-    if (!await networkInfo.isConnected) {
-      return const Left(NetworkFailure(message: 'No internet connection'));
-    }
-    try {
-      await remoteDataSource.requestPasswordReset(phone);
-      return const Right(true);
-    } catch (e) {
-      if (e is AuthException) {
-        return Left(AuthFailure(message: e.message, code: e.statusCode));
-      }
-      if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
-    }
-  }
-
-  @override
-  Future<Either<Failure, bool>> verifyOtp(
-      {required String phone, required String otp}) async {
-    if (!await networkInfo.isConnected) {
-      return const Left(NetworkFailure(message: 'No internet connection'));
-    }
-    try {
-      await remoteDataSource.verifyOtp(phone: phone, otp: otp);
-      return const Right(true);
-    } catch (e) {
-      if (e is AuthException) {
-        return Left(AuthFailure(message: e.message, code: e.statusCode));
-      }
-      if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
-    }
-  }
-
-  @override
-  Future<Either<Failure, bool>> resetPassword(
-      {required String phone,
-      required String otp,
-      required String newPassword}) async {
-    if (!await networkInfo.isConnected) {
-      return const Left(NetworkFailure(message: 'No internet connection'));
-    }
-    try {
-      await remoteDataSource.resetPassword(
-          phone: phone, otp: otp, newPassword: newPassword);
-      return const Right(true);
-    } catch (e) {
-      if (e is AuthException) {
-        return Left(AuthFailure(message: e.message, code: e.statusCode));
-      }
-      if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
-    }
-  }
-
-  @override
-  Future<Either<Failure, bool>> resendOtp(String phone) async {
-    if (!await networkInfo.isConnected) {
-      return const Left(NetworkFailure(message: 'No internet connection'));
-    }
-    try {
-      await remoteDataSource.resendOtp(phone);
-      return const Right(true);
-    } catch (e) {
-      if (e is AuthException) {
-        return Left(AuthFailure(message: e.message, code: e.statusCode));
-      }
-      if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -285,64 +210,33 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<Either<Failure, UserEntity>> refreshToken() async {
-    final refresh = await tokenStorage.getRefreshToken();
-    if (refresh == null) {
-      return const Left(AuthFailure(message: 'No refresh token available'));
-    }
-    if (!await networkInfo.isConnected) {
-      return const Left(NetworkFailure());
-    }
     try {
-      final authResponse = await remoteDataSource.refreshToken(refresh);
-      await tokenStorage.saveToken(authResponse.accessToken);
-      await tokenStorage.saveRefreshToken(authResponse.refreshToken);
-
-      final userEntity = authResponse.user.toEntity();
-      await tokenStorage.saveUser(userEntity);
-
-      return Right(userEntity);
-    } catch (e) {
-      if (e is AuthException) {
-        return Left(AuthFailure(message: e.message, code: e.statusCode));
+      final authResponse = await remoteDataSource.refreshToken();
+      // Logged out while the answer was on its way
+      if (await tokenStorage.getToken() == null) {
+        return const Left(AuthFailure(code: 401));
       }
-      if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
+      await tokenStorage.saveToken(authResponse.accessToken);
+      final user = authResponse.user.toEntity();
+      await tokenStorage.saveUser(user);
+      return Right(user);
+    } catch (e) {
+      return Left(failureOf(e));
     }
-  }
-
-  @override
-  Future<Either<Failure, Map<String, dynamic>?>> getSavedCredentials() async {
-    return const Right(null);
   }
 
   @override
   Future<Either<Failure, CompanyModel?>> getCompany() async {
-    // Check local storage first
-    final cachedCompany = await tokenStorage.getCompany();
-
-    if (!await networkInfo.isConnected) {
-      if (cachedCompany != null) return Right(cachedCompany);
-      return const Left(NetworkFailure(message: 'No internet connection'));
-    }
-
+    final cached = tokenStorage.getCompany();
     try {
-      final remoteUser = await remoteDataSource.getCurrentUser();
-      final companyId = remoteUser.companyId;
-      Log.i('getCompany: companyId="$companyId"', tag: 'AUTH_REPO');
-      if (companyId.isNotEmpty) {
-        final company = await remoteDataSource.getCompanyDetails(companyId);
-        await tokenStorage.saveCompany(company);
-        return Right(company);
-      }
-      return const Right(null);
+      final companyId = tokenStorage.getUser()?.companyId ?? '';
+      if (companyId.isEmpty) return const Right(null);
+      final company = await remoteDataSource.getCompanyDetails(companyId);
+      await tokenStorage.saveCompany(company);
+      return Right(company);
     } catch (e) {
-      if (cachedCompany != null) return Right(cachedCompany);
-
-      if (e is AuthException) {
-        return Left(AuthFailure(message: e.message, code: e.statusCode));
-      }
-      if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
+      if (cached != null) return Right(cached);
+      return Left(failureOf(e));
     }
   }
 
@@ -358,7 +252,7 @@ class AuthRepositoryImpl implements AuthRepository {
       if (e is AuthException) {
         return Left(AuthFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -378,7 +272,7 @@ class AuthRepositoryImpl implements AuthRepository {
       final exists = await remoteDataSource.isPhoneRegistered(phone);
       return Right(exists);
     } catch (e) {
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -430,7 +324,7 @@ class AuthRepositoryImpl implements AuthRepository {
         return Left(AuthFailure(message: e.message, code: e.statusCode));
       }
       if (e is ServerException) return Left(ServerFailure(message: e.message));
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 }

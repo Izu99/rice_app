@@ -80,20 +80,6 @@ abstract class CustomerRepository {
   /// Returns the number of active customers
   Future<Either<Failure, int>> getCustomersCount();
 
-  /// Update customer balance
-  ///
-  /// Parameters:
-  /// - [customerId]: Customer's unique identifier
-  /// - [amount]: Amount to add/subtract
-  /// - [isCredit]: true to add, false to subtract
-  ///
-  /// Returns updated [CustomerEntity]
-  Future<Either<Failure, CustomerEntity>> updateCustomerBalance({
-    required String customerId,
-    required double amount,
-    required bool isCredit,
-  });
-
   /// Get customers with outstanding balance
   ///
   /// Parameters:

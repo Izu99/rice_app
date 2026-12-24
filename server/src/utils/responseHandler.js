@@ -33,7 +33,8 @@ exports.errorResponse = (res, message, statusCode = 500, errors = null) => {
     timestamp: new Date().toISOString()
   }
 
-  if (errors !== null) {
+  // Internal error text stays in the server log, it is never sent to a client.
+  if (errors !== null && statusCode < 500) {
     response.errors = errors
   }
 
@@ -66,4 +67,36 @@ exports.paginatedResponse = (res, message, data, page, limit, total) => {
   }
 
   return res.status(200).json(response)
+}
+
+/**
+ * Turn any thrown error into the right answer: known problems keep their
+ * message and status, everything else is logged and becomes a plain 500.
+ */
+exports.handleError = (res, error, fallbackMessage = 'Something went wrong') => {
+  if (error.name === 'AppError') {
+    return exports.errorResponse(res, error.message, error.statusCode, error.details)
+  }
+  if (error.name === 'ValidationError' && error.errors) {
+    const first = Object.values(error.errors)[0]
+    return exports.errorResponse(res, first ? first.message : 'Invalid data', 400)
+  }
+  if (error.name === 'CastError') {
+    return exports.errorResponse(res, 'Invalid value sent', 400)
+  }
+  if (error.code === 11000) {
+    const field = Object.keys(error.keyPattern || {}).filter(k => k !== 'companyId').join(', ')
+    return exports.errorResponse(res, `A record with the same ${field || 'details'} already exists`, 409)
+  }
+  console.error(`${fallbackMessage}:`, error)
+  return exports.errorResponse(res, fallbackMessage, 500)
+}
+
+/** Wrap a route so that a thrown error always gets an answer. */
+exports.action = (failMessage, fn) => async (req, res) => {
+  try {
+    await fn(req, res)
+  } catch (error) {
+    exports.handleError(res, error, failMessage)
+  }
 }

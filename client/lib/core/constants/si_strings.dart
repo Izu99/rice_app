@@ -35,6 +35,8 @@ class SiStrings {
     await setLanguage(nextLang);
   }
 
+  static String get code => _languageCode;
+
   static bool get isSinhala => _languageCode == 'si';
 
   // Helper to get the right string
@@ -576,17 +578,57 @@ class SiStrings {
 
   // ==================== LEGAL ====================
   static String get aboutTitle => _get('පිළිබඳව', 'About');
-  static String get aboutBody => _get('මෙම යෙදුම පිළිබඳව.', 'About this application.');
+  static String get aboutBody => _get('''ricemill යනු වී මෝල් සඳහා වූ කළමනාකරණ යෙදුමකි. වී මිලදී ගැනීම, කෙටීම, සහල් විකිණීම, තොග, ගෙවීම්, වියදම් සහ වාර්තා එකම තැනක පවත්වාගෙන යා හැක.''', '''ricemill is a management app for rice mills. It keeps paddy purchases, milling, rice sales, stock, payments, expenses and reports in one place.''');
   static String get privacyTitle => _get('පෞද්ගලිකත්ව ප්‍රතිපත්තිය', 'Privacy Policy');
-  static String get privacyBody =>
-      _get('පෞද්ගලිකත්ව ප්‍රතිපත්ති අන්තර්ගතය මෙහි දිස්වනු ඇත.', 'Privacy policy content will appear here.');
+  static String get privacyBody => _get('''අප රැස් කරන දත්ත
+• ඔබේ නම, දුරකථන අංකය, විද්‍යුත් තැපෑල සහ සමාගමේ විස්තර.
+• ඔබ ඇතුළත් කරන ව්‍යාපාරික වාර්තා: ගනුදෙනුකරුවන්, ගනුදෙනු, තොග, ගෙවීම් සහ වියදම්.
+• Google මගින් ඇතුළු වන්නේ නම්, ඔබේ Google නම සහ විද්‍යුත් තැපෑල.
+
+භාවිතය
+• මෙම දත්ත භාවිත කරන්නේ යෙදුමේ සේවාව ලබා දීමට පමණි. අපි ඒවා විකුණන්නේ නැත.
+• ඔබේ වාර්තා දැකිය හැක්කේ ඔබේ සමාගමේ පරිශීලකයින්ට සහ සේවාව පවත්වාගෙන යන පරිපාලකයින්ට පමණි.
+• ඔබ වෙළඳපොළේ පළ කරන මිල සහ දැන්වීම්, ඔබේ සම්බන්ධතා විස්තර සමඟ, අනෙක් සමාගම්වලට පෙනේ.
+
+ආරක්ෂාව
+• දත්ත සංකේතනය කළ සම්බන්ධතාවක් (HTTPS) හරහා යවනු ලබන අතර අපගේ සේවාදායකයේ සහ දත්ත සමුදා සැපයුම්කරු ළඟ ගබඩා වේ. මුරපද කියවිය හැකි ආකාරයෙන් ගබඩා නොකෙරේ.
+
+ඔබට ඔබේ දත්ත නිවැරදි කිරීමට හෝ මකා දැමීමට ricemill සහාය කණ්ඩායමෙන් ඉල්ලිය හැක.''', '''What we collect
+• Your name, phone number, email and company details.
+• The business records you enter: customers, transactions, stock, payments and expenses.
+• If you sign in with Google, your Google name and email.
+
+How it is used
+• Only to provide this service. We do not sell it.
+• Your records can be seen only by your company's users and by the administrators who run the service.
+• Prices and listings you publish in the marketplace, with your contact details, are visible to other companies.
+
+Security
+• Data is sent over an encrypted connection (HTTPS) and stored on our server and with our database provider. Passwords are never stored in readable form.
+
+You can ask the ricemill support team to correct or delete your data.''');
   static String get termsTitle => _get('නියම සහ කොන්දේසි', 'Terms & Conditions');
-  static String get termsBody => _get(
-      'නියම සහ කොන්දේසි අන්තර්ගතය මෙහි දිස්වනු ඇත.', 'Terms and conditions content will appear here.');
+  static String get termsBody => _get('''• ඔබේ ගිණුම සහ මුරපදය ආරක්ෂා කර ගැනීම ඔබේ වගකීමකි.
+• ඔබ ඇතුළත් කරන බර, මිල සහ ගෙවීම් නිවැරදි බව ඔබ තහවුරු කරගත යුතුය.
+• වාර්තා ව්‍යාපාරික තීරණවලට සහාය පිණිස වන අතර, ගිණුම්කරුවෙකුගේ උපදෙස් වෙනුවට භාවිත නොකළ යුතුය.
+• වෙළඳපොළේ දැන්වීම් සඳහා ඒවා පළ කරන සමාගම වගකිව යුතුය.
+• නීති විරෝධී හෝ අනිසි භාවිතයේදී ගිණුම අත්හිටුවිය හැක.''', '''• You are responsible for keeping your account and password safe.
+• You must make sure that the weights, prices and payments you enter are correct.
+• Reports help with business decisions but do not replace an accountant's advice.
+• Each company is responsible for what it publishes in the marketplace.
+• Accounts used unlawfully or abusively may be suspended.''');
   static String get dataDeletionTitle => _get('දත්ත මකා දැමීම', 'Data Deletion');
-  static String get dataDeletionBody => _get(
-      'දත්ත මකා දැමීමේ ඉල්ලීම් උපදෙස් මෙහි දිස්වනු ඇත.',
-      'Data deletion request instructions will appear here.');
+  static String get dataDeletionBody => _get('''ඔබේ ගිණුම සහ දත්ත මකා දැමීමට:
+1. ඔබේ සමාගමේ හිමිකරු ricemill සහාය කණ්ඩායම අමතන්න.
+2. සමාගමේ නම සහ ලියාපදිංචි දුරකථන අංකය ලබා දෙන්න.
+3. හිමිකරු බව තහවුරු කළ පසු ගිණුම සහ දත්ත මකා දමනු ලැබේ.
+
+නීතියෙන් තබා ගත යුතු වාර්තා අවශ්‍ය කාලය තුළ තබා ගත හැක. මකා දැමූ දත්ත නැවත ලබා ගත නොහැක.''', '''To have your account and data deleted:
+1. The owner of your company contacts the ricemill support team.
+2. Give the company name and the registered phone number.
+3. After we confirm the owner, the account and its data are deleted.
+
+Records that the law requires may be kept for as long as needed. Deleted data cannot be restored.''');
   static String get legalInfoTitle =>
       _get('නීතිමය තොරතුරු', EnStrings.legalInfoTitle);
   static String get legalInfoSubtitle =>
@@ -604,8 +646,73 @@ class SiStrings {
 
   // ==================== PARAMETERIZED ====================
   static String greetHello(String firstName) =>
-      isSinhala ? 'Hello, $firstName' : 'Hello, $firstName';
+      isSinhala ? 'ආයුබෝවන්, $firstName' : 'Hello, $firstName';
 
   static String pendingCount(int count) =>
       isSinhala ? '$count රැඳී ඇත' : '$count pending';
+
+  static String get sessionExpired => _get(
+      'ඔබගේ පිවිසුම අවසන් වී ඇත. නැවත ඇතුළු වන්න.', EnStrings.sessionExpired);
+
+  static String get googleCancelled => _get(
+      'Google පිවිසුම අවලංගු විය, නැතහොත් මෙම යෙදුමට තවම සකසා නැත. දුරකථන අංකය සහ මුරපදය භාවිත කරන්න.', EnStrings.googleCancelled);
+
+  static String get googleNotAvailable => _get(
+      'Google පිවිසුම දැන් භාවිත කළ නොහැක. දුරකථන අංකය සහ මුරපදය භාවිත කරන්න.', EnStrings.googleNotAvailable);
+
+  static String get forgotPasswordHelp => _get(
+      'කරුණාකර ricemill සහාය කණ්ඩායම අමතන්න. ඔවුන් ඔබට නව මුරපදයක් සකසා දෙනු ඇත.', EnStrings.forgotPasswordHelp);
+
+  static String get passwordRequired => _get(
+      'මුරපදය අවශ්‍යයි', EnStrings.passwordRequired);
+
+  static String get passwordTooShort => _get(
+      'මුරපදය අවම වශයෙන් අක්ෂර 8ක් විය යුතුය', EnStrings.passwordTooShort);
+
+  static String get ok => _get(
+      'හරි', EnStrings.ok);
+
+  static String get stockUpdated =>
+      _get('සුරැකුණි. තොගය යාවත්කාලීන විය.', EnStrings.stockUpdated);
+
+  static String get fillSaleDetails =>
+      _get('අයිතමයක් තෝරා බර සහ මිල ඇතුළත් කරන්න', EnStrings.fillSaleDetails);
+
+  static String onlyInStock(double kg) => isSinhala
+      ? 'තොගයේ ඇත්තේ ${kg.toStringAsFixed(2)} kg පමණි'
+      : 'Only ${kg.toStringAsFixed(2)} kg in stock';
+
+  static String bagsWillLeave(int bags) => isSinhala
+      ? 'දළ වශයෙන් මලු $bags ක් තොගයෙන් අඩු වේ'
+      : 'About $bags bags will leave the stock';
+
+  static String get checkMilling =>
+      _get('වී බර, මලු සහ සහල් බර නැවත පරීක්ෂා කරන්න', EnStrings.checkMilling);
+
+  static String get givenWhenSaved =>
+      _get('සුරැකූ විට ලැබේ', EnStrings.givenWhenSaved);
+
+  static String get weighedRice =>
+      _get('ලැබුණු සහල්', EnStrings.weighedRice);
+
+  static String get weighedBrokenRice =>
+      _get('කැඩුණු සහල්', EnStrings.weighedBrokenRice);
+
+  static String get outputTooMuch =>
+      _get('දැමූ වී බරට වඩා වැඩියි', EnStrings.outputTooMuch);
+
+  static String get payingNow =>
+      _get('දැන් ගෙවන මුදල', EnStrings.payingNow);
+
+  static String get receivingNow =>
+      _get('දැන් ලැබෙන මුදල', EnStrings.receivingNow);
+
+  static String checkAmount(double max) => isSinhala
+      ? 'රු. 0 ට වැඩි, රු. ${max.toStringAsFixed(2)} ට නොවැඩි මුදලක් දෙන්න'
+      : 'Enter an amount up to Rs. ${max.toStringAsFixed(2)}';
+
+  static String get fullReport => _get('සම්පූර්ණ වාර්තාව', EnStrings.fullReport);
+
+  static String lowStockItems(int count) =>
+      isSinhala ? 'තොග අඩු ද්‍රව්‍ය $count' : '$count items are low on stock';
 }

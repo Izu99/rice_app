@@ -1,70 +1,45 @@
 const jwt = require('jsonwebtoken')
 const User = require('../models/User')
-const { errorResponse } = require('../utils/responseHandler')
+const { errorResponse, handleError } = require('../utils/responseHandler')
 
-/**
- * JWT Authentication Middleware
- * Extracts token from Authorization header, verifies it, and attaches user to request
- */
-const auth = async (req, res, next) => {
+/** Reads the bearer token, loads the user and checks they may still log in. */
+module.exports = async (req, res, next) => {
   try {
-    // Extract token from Authorization header
-    const authHeader = req.headers.authorization
-
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    const [scheme, token] = (req.headers.authorization || '').split(' ')
+    if (scheme !== 'Bearer' || !token) {
       return errorResponse(res, 'Access denied. No token provided.', 401)
     }
 
-    const token = authHeader.split(' ')[1]
-
-    if (!token) {
-      return errorResponse(res, 'Access denied. No token provided.', 401)
-    }
-
+    let decoded
     try {
-      // Verify token using JWT secret
-      const decoded = jwt.verify(token, process.env.JWT_SECRET)
-
-      // Find user by ID from token payload
-      const user = await User.findById(decoded.id).populate('companyId', 'status')
-
-      if (!user) {
-        return errorResponse(res, 'User no longer exists.', 401)
-      }
-
-      // Check if user is active
-      if (!user.isActive) {
-        return errorResponse(res, 'Your account has been deactivated. Please contact support.', 403)
-      }
-
-      // If company user, check company status
-      if (user.role !== 'admin' && user.companyId && user.companyId.status !== 'active') {
-        return errorResponse(res, 'Your company account is not active. Please contact support.', 403)
-      }
-
-      // Attach user to request object
-      req.user = {
-        id: user._id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-        companyId: user.companyId?._id || null
-      }
-
-      next()
+      decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] })
     } catch (error) {
-      if (error.name === 'TokenExpiredError') {
-        return errorResponse(res, 'Token has expired. Please login again.', 401)
-      }
-      if (error.name === 'JsonWebTokenError') {
-        return errorResponse(res, 'Invalid token.', 401)
-      }
-      throw error
+      const message = error.name === 'TokenExpiredError'
+        ? 'Your login has expired. Please log in again.'
+        : 'Invalid token.'
+      return errorResponse(res, message, 401)
     }
+
+    const user = await User.findById(String(decoded.id)).populate('companyId', 'name status')
+    if (!user) return errorResponse(res, 'User no longer exists.', 401)
+
+    // Changing the password ends every login made before it.
+    if (user.passwordChangedAt && decoded.iat * 1000 < user.passwordChangedAt.getTime()) {
+      return errorResponse(res, 'Your password was changed. Please log in again.', 401)
+    }
+
+    const blocked = user.loginBlockedReason()
+    if (blocked) return errorResponse(res, blocked, 401)
+
+    req.user = {
+      id: user._id,
+      email: user.email,
+      name: user.name,
+      role: user.effectiveRole(),
+      companyId: user.companyId?._id || null
+    }
+    next()
   } catch (error) {
-    console.error('Auth Middleware Error:', error)
-    return errorResponse(res, 'Authentication failed.', 500, error.message)
+    return handleError(res, error, 'Authentication failed')
   }
 }
-
-module.exports = auth

@@ -15,12 +15,13 @@ class ApiEndpoints {
   /// Local dev server, reached from desktop / Chrome builds.
   static const String devBaseUrl = 'http://127.0.0.1:5000/api';
 
-  /// Production VPS. Currently stopped - do not point the app here.
-  static const String liveBaseUrl = 'http://82.25.180.20/rice/api';
+  /// Production VPS, HTTPS through Cloudflare.
+  static const String liveBaseUrl = 'https://rice.digihack.lk/api';
 
-  /// Current base URL.
-  /// Local-only setup: physical phone on the same Wi-Fi as this machine.
-  static const String baseUrl = lanBaseUrl;
+  /// Current base URL. Live by default; for local development pass
+  /// `--dart-define=API_URL=http://10.0.2.2:5000/api` (or a LAN address).
+  static const String baseUrl =
+      String.fromEnvironment('API_URL', defaultValue: liveBaseUrl);
 
   // ==================== AUTH ====================
 

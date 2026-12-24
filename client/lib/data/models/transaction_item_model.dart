@@ -98,6 +98,7 @@ class TransactionItemModel extends Equatable {
   Map<String, dynamic> toJson() {
     final Map<String, dynamic> map = {
       'transaction_local_id': transactionId,
+      'stock_item_id': stockItemId,
       'item_type': itemType.name,
       'item_name': variety,
       'variety': variety,
@@ -417,7 +418,7 @@ class TransactionItemModel extends Equatable {
   static DateTime? _parseDateTime(dynamic value) {
     if (value == null) return null;
     if (value is DateTime) return value;
-    if (value is String) return DateTime.tryParse(value);
+    if (value is String) return DateTime.tryParse(value)?.toLocal();
     return null;
   }
 

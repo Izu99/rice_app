@@ -28,7 +28,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
       if (e is NetworkException) return const Left(NetworkFailure());
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -48,7 +48,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
       if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -64,7 +64,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -80,7 +80,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -99,7 +99,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -120,7 +120,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -137,7 +137,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -152,7 +152,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
       if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -165,7 +165,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -180,51 +180,20 @@ class CustomerRepositoryImpl implements CustomerRepository {
   }
 
   @override
-  Future<Either<Failure, CustomerEntity>> updateCustomerBalance({
-    required String customerId,
-    required double amount,
-    required bool isCredit,
-  }) async {
-    // This should ideally be done via a transaction or dedicated endpoint.
-    // Since we don't have a direct "update balance" endpoint visible in RemoteDS,
-    // we might need to fetch, update, and save. Method is risky for concurrency.
-    // Ideally backend handles this via transactions.
-    // For now, I'll implementations fetch -> update -> save
-    try {
-      final customer = await remoteDataSource.getCustomerById(customerId);
-      final newBalance =
-          isCredit ? customer.balance + amount : customer.balance - amount;
-
-      final updatedCustomer = customer.copyWith(
-        balance: newBalance,
-        updatedAt: DateTime.now(),
-      );
-
-      final result = await remoteDataSource.updateCustomer(updatedCustomer);
-      return Right(result.toEntity());
-    } catch (e) {
-      if (e is ServerException) {
-        return Left(ServerFailure(message: e.message, code: e.statusCode));
-      }
-      return Left(UnknownFailure(message: e.toString()));
-    }
-  }
-
-  @override
   Future<Either<Failure, List<CustomerEntity>>> getCustomersByType(
     CustomerType type,
   ) async {
     try {
       // RemoteDS doesn't seem to have getByTYpe, need filter
       final customers =
-          await remoteDataSource.getAllCustomers(limit: 1000); // Hacky limit
+          await remoteDataSource.getAllCustomers();
       final filtered = customers.where((c) => c.customerType == type).toList();
       return Right(filtered.map((c) => c.toEntity()).toList());
     } catch (e) {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -233,17 +202,19 @@ class CustomerRepositoryImpl implements CustomerRepository {
     String? type,
   }) async {
     try {
-      final customers = await remoteDataSource.getAllCustomers(limit: 1000);
+      final customers = await remoteDataSource.getAllCustomers();
       var filtered = customers.where((c) => c.balance != 0).toList();
       if (type != null) {
-        filtered = filtered.where((c) => c.customerType.name == type).toList();
+        filtered = filtered
+            .where((c) => type == 'receivable' ? c.balance > 0 : c.balance < 0)
+            .toList();
       }
       return Right(filtered.map((c) => c.toEntity()).toList());
     } catch (e) {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -263,7 +234,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 

@@ -1,4 +1,7 @@
+const crypto = require('crypto')
 const mongoose = require('mongoose')
+const { money, kilos } = require('../utils/validate')
+const { localDateString } = require('../utils/dates')
 
 const TransactionSchema = new mongoose.Schema({
   transactionNumber: {
@@ -52,6 +55,16 @@ const TransactionSchema = new mongoose.Schema({
       required: true,
       min: [0, 'Price cannot be negative']
     },
+    // What one kg cost us when it was sold, for real profit figures
+    costPerKg: {
+      type: Number,
+      min: 0
+    },
+    // Bags really taken from stock, given back if the sale is cancelled
+    stockBags: {
+      type: Number,
+      min: 0
+    },
     totalPrice: {
       type: Number,
       required: true,
@@ -69,6 +82,11 @@ const TransactionSchema = new mongoose.Schema({
     required: true,
     default: 0,
     min: [0, 'Total bags cannot be negative']
+  },
+  discount: {
+    type: Number,
+    default: 0,
+    min: [0, 'Discount cannot be negative']
   },
   totalAmount: {
     type: Number,
@@ -120,8 +138,19 @@ const TransactionSchema = new mongoose.Schema({
     notes: {
       type: String,
       trim: true
-    }
+    },
+    // The app's id for this payment, so that a retry is not paid twice
+    clientId: String
   }],
+  cancelReason: {
+    type: String,
+    trim: true
+  },
+  cancelledAt: Date,
+  cancelledBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
   notes: {
     type: String,
     trim: true,
@@ -154,91 +183,43 @@ const TransactionSchema = new mongoose.Schema({
   timestamps: true
 })
 
-// Indexes
+// transactionNumber and clientId stay unique; lists and reports read by company and date.
 TransactionSchema.index({ transactionNumber: 1 }, { unique: true })
-TransactionSchema.index({ companyId: 1 })
-TransactionSchema.index({ customerId: 1 })
-TransactionSchema.index({ type: 1 })
-TransactionSchema.index({ status: 1 })
-TransactionSchema.index({ transactionDate: 1 })
 TransactionSchema.index({ clientId: 1 }, { unique: true, sparse: true })
+TransactionSchema.index({ companyId: 1, transactionDate: -1 })
+TransactionSchema.index({ companyId: 1, customerId: 1, transactionDate: -1 })
 
-// Pre-save middleware to calculate totals and balance
-TransactionSchema.pre('save', function (next) {
-  // Calculate totals from items
-  this.totalWeightKg = this.items.reduce((sum, item) => sum + item.weightKg, 0)
+// Totals always follow from the items, whatever the caller set.
+TransactionSchema.pre('validate', function (next) {
+  this.items.forEach(item => { item.totalPrice = money(item.weightKg * item.pricePerKg) })
+  this.totalWeightKg = kilos(this.items.reduce((sum, item) => sum + item.weightKg, 0))
   this.totalBags = this.items.reduce((sum, item) => sum + (item.bags || 0), 0)
-  this.totalAmount = this.items.reduce((sum, item) => sum + item.totalPrice, 0)
+  this.totalAmount = money(this.items.reduce((sum, item) => sum + item.totalPrice, 0) - (this.discount || 0))
+  this.paidAmount = money(this.paidAmount)
 
-  // Calculate balance
-  this.balance = this.totalAmount - this.paidAmount
-
-  // Update status based on balance
-  if (this.status !== 'cancelled') {
-    if (this.balance <= 0) {
-      this.status = 'completed'
-    } else if (this.paidAmount > 0) {
-      this.status = 'partially_paid'
-    } else {
-      this.status = 'pending'
-    }
+  if (this.status === 'cancelled') {
+    this.balance = 0
+  } else {
+    this.balance = money(this.totalAmount - this.paidAmount)
+    if (this.balance <= 0) this.status = 'completed'
+    else this.status = this.paidAmount > 0 ? 'partially_paid' : 'pending'
   }
-
   next()
 })
 
-// Static method to generate transaction number
-TransactionSchema.statics.generateTransactionNumber = function (type, date) {
-  const prefix = type.toUpperCase()
-  const dateStr = date.toISOString().slice(0, 10).replace(/-/g, '')
-  const timestamp = Date.now().toString().slice(-4)
-  return `${prefix}-${dateStr}-${timestamp}`
+// The random end keeps two sales in the same second apart.
+TransactionSchema.statics.generateTransactionNumber = (type, date) => {
+  const random = crypto.randomBytes(3).toString('hex').toUpperCase()
+  return `${type.toUpperCase()}-${localDateString(date).replace(/-/g, '')}-${random}`
 }
 
-// Method to add payment
-TransactionSchema.methods.addPayment = async function (paymentData) {
-  const { amount, paymentMethod, receivedBy, notes } = paymentData
-
-  // Add to payment history
-  this.paymentHistory.push({
-    amount,
-    paymentMethod,
-    receivedBy,
-    notes
-  })
-
-  // Update paid amount
-  this.paidAmount += amount
-
-  return this.save()
-}
-
-// Method to get payment summary
 TransactionSchema.methods.getPaymentSummary = function () {
-  const totalPaid = this.paymentHistory.reduce((sum, payment) => sum + payment.amount, 0)
-  const lastPayment = this.paymentHistory.length > 0
-    ? this.paymentHistory[this.paymentHistory.length - 1]
-    : null
-
   return {
-    totalPaid,
+    totalPaid: this.paidAmount,
     balance: this.balance,
     paymentCount: this.paymentHistory.length,
-    lastPayment: lastPayment
-      ? {
-          amount: lastPayment.amount,
-          paymentMethod: lastPayment.paymentMethod,
-          paidAt: lastPayment.paidAt,
-          receivedBy: lastPayment.receivedBy
-        }
-      : null
+    lastPayment: this.paymentHistory[this.paymentHistory.length - 1] || null
   }
-}
-
-// Method to cancel transaction
-TransactionSchema.methods.cancelTransaction = async function () {
-  this.status = 'cancelled'
-  return this.save()
 }
 
 module.exports = mongoose.model('Transaction', TransactionSchema)

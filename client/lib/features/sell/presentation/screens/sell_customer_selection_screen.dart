@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/shared_widgets/h_app_bar.dart';
 import '../../../../core/shared_widgets/app_page_scaffold.dart';
 import '../../../../core/shared_widgets/app_fab.dart';
 import '../../../../core/shared_widgets/empty_state_widget.dart';
@@ -14,7 +13,6 @@ import '../../../../data/models/customer_model.dart';
 import '../../../customers/presentation/cubit/customers_cubit.dart';
 import '../../../customers/presentation/cubit/customers_state.dart';
 import '../cubit/sell_cubit.dart';
-import '../cubit/sell_state.dart';
 
 class SellCustomerSelectionScreen extends StatefulWidget {
   const SellCustomerSelectionScreen({super.key});
@@ -194,45 +192,48 @@ class _SellCustomerSelectionScreenState
           ),
         ],
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        title: Text(
-          customer.name,
-          style:
-              AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Row(
+      child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            title: Text(
+              customer.name,
+              style: AppTextStyles.titleMedium
+                  .copyWith(fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.phone, size: 14, color: Colors.grey),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    customer.formattedPhone,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.phone, size: 14, color: Colors.grey),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        customer.formattedPhone,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
-        onTap: () {
-          final customerModel =
-              CustomerModel.fromEntity(customer, 'default_company');
+            onTap: () {
+              final customerModel =
+                  CustomerModel.fromEntity(customer, 'default_company');
 
-          if (context.canPop()) {
-            context.pop(customerModel);
-          } else {
-            context.read<SellCubit>().selectCustomer(customerModel);
-            context.pushReplacementNamed('sellProcess');
-          }
-        },
-      ),
+              if (context.canPop()) {
+                context.pop(customerModel);
+              } else {
+                context.read<SellCubit>().selectCustomer(customerModel);
+                context.pushReplacementNamed('sellProcess');
+              }
+            },
+          )),
     );
   }
 }

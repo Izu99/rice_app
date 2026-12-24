@@ -26,7 +26,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       );
       return Right(models.map((m) => m.toEntity()).toList());
     } catch (e) {
-      return Left(ServerFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -46,7 +46,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       );
       return Right(model.toEntity());
     } catch (e) {
-      return Left(ServerFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -62,7 +62,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       );
       return Right(summary);
     } catch (e) {
-      return Left(ServerFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -72,7 +72,7 @@ class ExpenseRepositoryImpl implements ExpenseRepository {
       final success = await remoteDataSource.deleteExpense(id);
       return Right(success);
     } catch (e) {
-      return Left(ServerFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 }

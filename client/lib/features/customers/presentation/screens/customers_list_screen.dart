@@ -10,7 +10,7 @@ import '../../../../core/constants/si_strings.dart';
 import '../../../profile/presentation/cubit/profile_cubit.dart';
 import '../../../../core/shared_widgets/h_app_bar.dart';
 import '../../../../core/shared_widgets/empty_state_widget.dart';
-import '../../../../domain/entities/customer_entity.dart'; // Added import
+// Added import
 import '../../../../core/constants/enums.dart';
 import '../cubit/customers_cubit.dart';
 import '../cubit/customers_state.dart';

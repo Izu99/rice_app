@@ -1,11 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import '../constants/si_strings.dart';
-import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
-import '../../../features/home/presentation/cubit/dashboard_cubit.dart';
-import '../../../features/home/presentation/cubit/dashboard_state.dart';
 
 class AppBottomNavigationBar extends StatelessWidget {
   final int currentIndex;
@@ -19,13 +15,10 @@ class AppBottomNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<DashboardCubit, DashboardState>(
-      buildWhen: (previous, current) =>
-          previous.isSynced != current.isSynced ||
-          previous.pendingSyncCount != current.pendingSyncCount,
-      builder: (context, dashboardState) {
-        return Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+    return SafeArea(
+        top: false,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Container(
             height: 72,
             decoration: BoxDecoration(
@@ -92,9 +85,7 @@ class AppBottomNavigationBar extends StatelessWidget {
               ),
             ),
           ),
-        );
-      },
-    );
+        ));
   }
 }
 
@@ -104,7 +95,6 @@ class _NavItem extends StatelessWidget {
   final String label;
   final bool isSelected;
   final VoidCallback onTap;
-  final String? badge;
 
   const _NavItem({
     required this.index,
@@ -112,18 +102,18 @@ class _NavItem extends StatelessWidget {
     required this.label,
     required this.isSelected,
     required this.onTap,
-    this.badge,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Expanded(
+        child: GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         decoration: BoxDecoration(
           color:
               isSelected ? Colors.white.withOpacity(0.18) : Colors.transparent,
@@ -142,41 +132,25 @@ class _NavItem extends StatelessWidget {
                       : Colors.white.withOpacity(0.55),
                   size: 22,
                 ),
-                if (badge != null)
-                  Positioned(
-                    right: -6,
-                    top: -4,
-                    child: Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        color: AppColors.error,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        badge!,
-                        style: AppTextStyles.labelSmall.copyWith(
-                          color: AppColors.white,
-                          fontSize: 8,
-                        ),
-                      ),
-                    ),
-                  ),
               ],
             ),
             const SizedBox(height: 3),
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 250),
               style: TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontFamilyFallback: AppTextStyles.fontFamilyFallback,
                 color:
                     isSelected ? Colors.white : Colors.white.withOpacity(0.55),
                 fontSize: 9,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
               ),
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: FittedBox(
+                  fit: BoxFit.scaleDown, child: Text(label, maxLines: 1)),
             ),
           ],
         ),
       ),
-    );
+    ));
   }
 }

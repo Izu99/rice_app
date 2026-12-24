@@ -1,86 +1,32 @@
 const mongoose = require('mongoose')
 
-// Handle uncaught exceptions
-process.on('uncaughtException', (err) => {
-  console.error('❌ UNCAUGHT EXCEPTION! Shutting down...')
-  console.error(err.name, err.message)
-  process.exit(1)
-})
+const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms))
 
-// Handle unhandled promise rejections
-process.on('unhandledRejection', (err) => {
-  console.error('❌ UNHANDLED REJECTION! Shutting down...')
-  console.error(err)
-  process.exit(1)
-})
+/** Connect, trying again a few times with a growing pause. */
+const connectDB = async ({ maxRetries = 5, initialDelayMs = 2000 } = {}) => {
+  const uri = process.env.MONGODB_URI
+  if (!uri) throw new Error('MONGODB_URI is not set')
 
-// Database connection function with retry/backoff
-const connectDB = async ({
-  maxRetries = 5,
-  initialDelayMs = 2000
-} = {}) => {
-  const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/ricemill'
-  const options = {
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-    maxPoolSize: 10,
-    minPoolSize: 5,
-    maxIdleTimeMS: 30000,
-    serverSelectionTimeoutMS: 5000,
-    socketTimeoutMS: 45000,
-    retryWrites: true,
-    retryReads: true
-  }
+  mongoose.connection.on('error', (err) => console.error('MongoDB error:', err.message))
+  mongoose.connection.on('disconnected', () => console.log('MongoDB disconnected'))
 
-  let attempt = 0
-  while (attempt < maxRetries) {
+  for (let attempt = 1; ; attempt++) {
     try {
-      attempt++
-      const conn = await mongoose.connect(uri, options)
-      console.log(`✅ MongoDB Connected: ${conn.connection.host}`)
-
-      // Handle connection events
-      mongoose.connection.on('connected', () => console.log('📊 Mongoose connected to MongoDB'))
-      mongoose.connection.on('error', (err) => console.error('❌ MongoDB connection error:', err))
-      mongoose.connection.on('disconnected', () => console.log('📊 Mongoose disconnected from MongoDB'))
-
-      // Graceful shutdown handlers
-      process.on('SIGINT', async () => {
-        console.log('📊 Received SIGINT, closing MongoDB connection...')
-        await mongoose.connection.close()
-        process.exit(0)
+      const conn = await mongoose.connect(uri, {
+        maxPoolSize: 10,
+        minPoolSize: 1,
+        maxIdleTimeMS: 60000,
+        serverSelectionTimeoutMS: 8000,
+        socketTimeoutMS: 45000
       })
-
-      process.on('SIGTERM', async () => {
-        console.log('📊 Received SIGTERM, closing MongoDB connection...')
-        await mongoose.connection.close()
-        process.exit(0)
-      })
-
+      console.log(`MongoDB connected: ${conn.connection.host}`)
       return conn
     } catch (error) {
-      console.error(`❌ Database connection attempt ${attempt} failed:`, error.message)
-      if (attempt >= maxRetries) {
-        console.error('💡 Make sure MongoDB is running and MONGODB_URI is set correctly')
-        throw error
-      }
-
-      const delay = initialDelayMs * Math.pow(2, attempt - 1)
-      console.log(`🔄 Retrying database connection in ${delay}ms... (attempt ${attempt + 1}/${maxRetries})`)
-      await new Promise(resolve => setTimeout(resolve, delay))
+      console.error(`Database connection attempt ${attempt} failed: ${error.message}`)
+      if (attempt >= maxRetries) throw error
+      await wait(initialDelayMs * 2 ** (attempt - 1))
     }
   }
 }
 
-// Health check function
-const checkDBHealth = async () => {
-  try {
-    const db = mongoose.connection.db
-    await db.admin().ping()
-    return { status: 'healthy', message: 'Database is responding' }
-  } catch (error) {
-    return { status: 'unhealthy', message: error.message }
-  }
-}
-
-module.exports = { connectDB, checkDBHealth }
+module.exports = { connectDB }

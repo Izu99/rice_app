@@ -167,7 +167,7 @@ class PaddyRicePriceModel extends Equatable {
     if (value is DateTime) return value;
     if (value is String) {
       try {
-        return DateTime.parse(value);
+        return DateTime.parse(value).toLocal();
       } catch (e) {
         return null;
       }
@@ -231,7 +231,7 @@ class DistrictWithPricesResponse extends Equatable {
       district: json['district']?.toString() ?? '',
       priceCount: json['priceCount'] ?? 0,
       lastUpdated: json['lastUpdated'] != null
-          ? DateTime.parse(json['lastUpdated'].toString())
+          ? DateTime.parse(json['lastUpdated'].toString()).toLocal()
           : null,
     );
   }

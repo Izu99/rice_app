@@ -1,5 +1,4 @@
 import 'package:equatable/equatable.dart';
-import '../../../../core/constants/enums.dart';
 import '../../../../data/models/stock_item_model.dart';
 
 enum StockStatus { initial, loading, loaded, error }
@@ -8,11 +7,8 @@ enum StockFilterType { all, paddy, rice }
 
 class StockState extends Equatable {
   final StockStatus status;
-  final StockAddStatus stockAddStatus;
   final List<StockItemModel> allItems;
-  final List<StockItemModel> filteredItems;
   final StockFilterType filterType;
-  final String searchQuery;
   final double totalPaddyKg;
   final double totalRiceKg;
   final int totalPaddyBags;
@@ -22,11 +18,8 @@ class StockState extends Equatable {
 
   const StockState({
     this.status = StockStatus.initial,
-    this.stockAddStatus = StockAddStatus.initial,
     this.allItems = const [],
-    this.filteredItems = const [],
     this.filterType = StockFilterType.paddy,
-    this.searchQuery = '',
     this.totalPaddyKg = 0.0,
     this.totalRiceKg = 0.0,
     this.totalPaddyBags = 0,
@@ -39,11 +32,8 @@ class StockState extends Equatable {
 
   StockState copyWith({
     StockStatus? status,
-    StockAddStatus? stockAddStatus,
     List<StockItemModel>? allItems,
-    List<StockItemModel>? filteredItems,
     StockFilterType? filterType,
-    String? searchQuery,
     double? totalPaddyKg,
     double? totalRiceKg,
     int? totalPaddyBags,
@@ -53,11 +43,8 @@ class StockState extends Equatable {
   }) {
     return StockState(
       status: status ?? this.status,
-      stockAddStatus: stockAddStatus ?? this.stockAddStatus,
       allItems: allItems ?? this.allItems,
-      filteredItems: filteredItems ?? this.filteredItems,
       filterType: filterType ?? this.filterType,
-      searchQuery: searchQuery ?? this.searchQuery,
       totalPaddyKg: totalPaddyKg ?? this.totalPaddyKg,
       totalRiceKg: totalRiceKg ?? this.totalRiceKg,
       totalPaddyBags: totalPaddyBags ?? this.totalPaddyBags,
@@ -70,11 +57,8 @@ class StockState extends Equatable {
   @override
   List<Object?> get props => [
         status,
-        stockAddStatus,
         allItems,
-        filteredItems,
         filterType,
-        searchQuery,
         totalPaddyKg,
         totalRiceKg,
         totalPaddyBags,

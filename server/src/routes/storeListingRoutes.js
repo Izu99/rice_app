@@ -7,6 +7,7 @@ const ctrl = require('../controllers/storeListingController');
 
 router.use(auth);
 router.use(companyGuard);
+require('../utils/idParam')(router);
 
 router.get('/listings/stats', ctrl.getStats);
 router.get('/listings/my', roleGuard('company', 'manager', 'operator'), ctrl.getMyListings);

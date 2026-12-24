@@ -1,168 +1,97 @@
-const mongoose = require('mongoose')
 const Expense = require('../models/Expense')
-const { validationResult } = require('express-validator')
-const { errorResponse, successResponse } = require('../utils/responseHandler')
+const { action, successResponse } = require('../utils/responseHandler')
+const { AppError, positive, text, money, paging, sorting } = require('../utils/validate')
+const { rangeFrom, parseDate, addDays } = require('../utils/dates')
 
-/**
- * @desc    Get all expenses with filtering and pagination
- * @route   GET /api/expenses
- * @access  Private
- */
-exports.getExpenses = async (req, res) => {
-  try {
-    const {
-      category,
-      startDate,
-      endDate,
-      page = 1,
-      limit = 20,
-      sortBy = 'expenseDate',
-      sortOrder = 'desc'
-    } = req.query
+const CATEGORIES = Expense.schema.path('category').enumValues
 
-    const query = { ...req.companyFilter, isActive: true }
+const buildQuery = (req) => {
+  const query = { ...req.companyFilter, isActive: true }
+  if (CATEGORIES.includes(req.query.category)) query.category = req.query.category
+  const range = rangeFrom(req.query)
+  if (range) query.expenseDate = range
+  return { query, range }
+}
 
-    if (category) query.category = category
-    if (startDate || endDate) {
-      query.expenseDate = {}
-      if (startDate) query.expenseDate.$gte = new Date(startDate)
-      if (endDate) query.expenseDate.$lte = new Date(endDate)
+/** Only these fields come from the app; company and author never do. */
+const readFields = (body, whole) => {
+  const fields = {}
+  const has = (name) => whole || body[name] !== undefined
+  if (has('title')) fields.title = text(body.title, 'Title', { max: 100, required: true })
+  if (has('category')) {
+    if (!CATEGORIES.includes(body.category)) throw new AppError('Choose an expense category')
+    fields.category = body.category
+  }
+  if (has('amount')) fields.amount = money(positive(body.amount, 'Amount'))
+  if (has('expenseDate')) {
+    fields.expenseDate = parseDate(body.expenseDate, 'Date') || new Date()
+    if (fields.expenseDate > addDays(new Date(), 1)) throw new AppError('The date cannot be in the future')
+  }
+  if (has('notes')) fields.notes = text(body.notes, 'Notes', { max: 500 })
+  return fields
+}
+
+/** GET /api/expenses */
+exports.getExpenses = action('Error loading expenses', async (req, res) => {
+  const { query, range } = buildQuery(req)
+  const { page, limit, skip } = paging(req.query, range ? 1000 : 50)
+  const [expenses, total] = await Promise.all([
+    Expense.find(query).sort(sorting(req.query, ['expenseDate', 'createdAt', 'amount'], 'expenseDate'))
+      .skip(skip).limit(limit).populate('createdBy', 'name'),
+    Expense.countDocuments(query)
+  ])
+  return successResponse(res, 'Expenses retrieved successfully', {
+    expenses, pagination: { total, page, limit, pages: Math.ceil(total / limit) }
+  })
+})
+
+/** GET /api/expenses/summary */
+exports.getExpenseSummary = action('Error calculating summary', async (req, res) => {
+  const categoryBreakdown = await Expense.aggregate([
+    { $match: buildQuery(req).query },
+    { $group: { _id: '$category', totalAmount: { $sum: '$amount' }, count: { $sum: 1 } } },
+    { $sort: { totalAmount: -1 } }
+  ])
+  return successResponse(res, 'Expense summary retrieved', {
+    totalExpenses: money(categoryBreakdown.reduce((sum, c) => sum + c.totalAmount, 0)),
+    categoryBreakdown
+  })
+})
+
+/** POST /api/expenses */
+exports.createExpense = action('Error saving expense', async (req, res) => {
+  const fields = readFields(req.body, true)
+  const clientId = text(req.body.clientId, 'Id', { max: 100 })
+  const repeat = () => clientId ? Expense.findOne({ companyId: req.companyId, clientId }) : null
+  let expense = await repeat()
+  if (!expense) {
+    try {
+      expense = await Expense.create({ ...fields, clientId, companyId: req.companyId, createdBy: req.user.id })
+    } catch (error) {
+      if (error.code !== 11000) throw error
+      expense = await repeat()
     }
-
-    const sort = {}
-    sort[sortBy] = sortOrder === 'desc' ? -1 : 1
-
-    const expenses = await Expense.find(query)
-      .sort(sort)
-      .limit(limit * 1)
-      .skip((page - 1) * limit)
-      .populate('createdBy', 'name')
-
-    const total = await Expense.countDocuments(query)
-
-    return successResponse(res, 'Expenses retrieved successfully', {
-      expenses,
-      pagination: {
-        total,
-        page: parseInt(page),
-        limit: parseInt(limit),
-        pages: Math.ceil(total / limit)
-      }
-    })
-  } catch (error) {
-    console.error('Get Expenses Error:', error)
-    return errorResponse(res, 'Error retrieving expenses', 500, error.message)
   }
+  return successResponse(res, 'Expense saved', { expense }, 201)
+})
+
+const findOwn = async (req) => {
+  const expense = await Expense.findOne({ _id: req.params.id, ...req.companyFilter, isActive: true })
+  if (!expense) throw new AppError('Expense not found', 404)
+  return expense
 }
 
-/**
- * @desc    Create new expense
- * @route   POST /api/expenses
- * @access  Private
- */
-exports.createExpense = async (req, res) => {
-  try {
-    const { title, category, amount, expenseDate, notes } = req.body
+/** PUT /api/expenses/:id */
+exports.updateExpense = action('Error updating expense', async (req, res) => {
+  const expense = await findOwn(req)
+  await expense.set(readFields(req.body, false)).save()
+  return successResponse(res, 'Expense updated successfully', { expense })
+})
 
-    const expense = await Expense.create({
-      title,
-      category,
-      amount,
-      expenseDate: expenseDate || new Date(),
-      notes,
-      companyId: req.companyId,
-      createdBy: req.user.id
-    })
-
-    return successResponse(res, 'Expense created successfully', { expense }, 201)
-  } catch (error) {
-    console.error('Create Expense Error:', error)
-    return errorResponse(res, 'Error creating expense', 500, error.message)
-  }
-}
-
-/**
- * @desc    Get expense summary
- * @route   GET /api/expenses/summary
- * @access  Private
- */
-exports.getExpenseSummary = async (req, res) => {
-  try {
-    const { startDate, endDate } = req.query
-    
-    // Ensure companyId is an ObjectId for aggregations
-    const companyId = new mongoose.Types.ObjectId(req.companyId)
-    const query = { 
-      companyId, 
-      isActive: true 
-    }
-
-    if (startDate || endDate) {
-      query.expenseDate = {}
-      if (startDate) query.expenseDate.$gte = new Date(startDate)
-      if (endDate) query.expenseDate.$lte = new Date(endDate)
-    }
-
-    const summary = await Expense.aggregate([
-      { $match: query },
-      {
-        $group: {
-          _id: '$category',
-          totalAmount: { $sum: '$amount' },
-          count: { $sum: 1 }
-        }
-      }
-    ])
-
-    const totalExpenses = summary.reduce((sum, item) => sum + item.totalAmount, 0)
-
-    return successResponse(res, 'Expense summary retrieved', {
-      totalExpenses,
-      categoryBreakdown: summary
-    })
-  } catch (error) {
-    return errorResponse(res, 'Error calculating summary', 500, error.message)
-  }
-}
-
-/**
- * @desc    Update expense
- * @route   PUT /api/expenses/:id
- * @access  Private
- */
-exports.updateExpense = async (req, res) => {
-  try {
-    const expense = await Expense.findOneAndUpdate(
-      { _id: req.params.id, ...req.companyFilter },
-      req.body,
-      { new: true, runValidators: true }
-    )
-
-    if (!expense) return errorResponse(res, 'Expense not found', 404)
-
-    return successResponse(res, 'Expense updated successfully', { expense })
-  } catch (error) {
-    return errorResponse(res, 'Error updating expense', 500, error.message)
-  }
-}
-
-/**
- * @desc    Delete expense (soft delete)
- * @route   DELETE /api/expenses/:id
- * @access  Private
- */
-exports.deleteExpense = async (req, res) => {
-  try {
-    const expense = await Expense.findOneAndUpdate(
-      { _id: req.params.id, ...req.companyFilter },
-      { isActive: false },
-      { new: true }
-    )
-
-    if (!expense) return errorResponse(res, 'Expense not found', 404)
-
-    return successResponse(res, 'Expense deleted successfully')
-  } catch (error) {
-    return errorResponse(res, 'Error deleting expense', 500, error.message)
-  }
-}
+/** DELETE /api/expenses/:id: hidden, not erased */
+exports.deleteExpense = action('Error deleting expense', async (req, res) => {
+  const expense = await findOwn(req)
+  expense.isActive = false
+  await expense.save()
+  return successResponse(res, 'Expense deleted successfully')
+})

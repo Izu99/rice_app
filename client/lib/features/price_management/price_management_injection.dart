@@ -27,7 +27,7 @@ Future<void> initializePriceManagementDependencies() async {
   );
 
   // Register Cubit
-  di.sl.registerFactory<PriceManagementCubit>(
+  di.sl.registerLazySingleton<PriceManagementCubit>(
     () => PriceManagementCubit(
       priceRepository: di.sl<PaddyRicePriceRepository>(),
       authRepository: di.sl<AuthRepository>(),

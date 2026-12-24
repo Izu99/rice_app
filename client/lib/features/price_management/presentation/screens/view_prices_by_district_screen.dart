@@ -3,14 +3,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../domain/entities/paddy_rice_price_entity.dart';
 import '../../../../data/models/paddy_rice_price_model.dart';
 import '../../../../core/constants/si_strings.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/shared_widgets/h_app_bar.dart';
-import '../../../../core/shared_widgets/app_page_scaffold.dart';
 
 import '../widgets/price_list_item.dart';
 import '../../../../core/shared_widgets/app_fab.dart';

@@ -3,6 +3,8 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/theme/app_colors.dart';
+
 class VideoBanner extends StatefulWidget {
   final String assetPath;
   final double aspectRatio;
@@ -22,6 +24,7 @@ class VideoBanner extends StatefulWidget {
 class _VideoBannerState extends State<VideoBanner> with WidgetsBindingObserver {
   late VideoPlayerController _controller;
   bool _ready = false;
+  bool _wasInBackground = false;
 
   @override
   void initState() {
@@ -32,13 +35,15 @@ class _VideoBannerState extends State<VideoBanner> with WidgetsBindingObserver {
   }
 
   Future<void> _initVideo() async {
+    final controller = _controller;
     try {
-      await _controller.initialize();
-      await _controller.setVolume(0);
-      await _controller.setLooping(true);
-      await _controller.play();
+      await controller.initialize();
+      if (!mounted || controller != _controller) return;
+      await controller.setVolume(0);
+      await controller.setLooping(true);
+      await controller.play();
 
-      if (mounted) {
+      if (mounted && controller == _controller) {
         setState(() => _ready = true);
       }
     } catch (e) {
@@ -52,9 +57,17 @@ class _VideoBannerState extends State<VideoBanner> with WidgetsBindingObserver {
         state == AppLifecycleState.inactive) {
       // video_player's native surface can be torn down while backgrounded on
       // Android, so avoid leaving it in a playing state pointed at it.
+      if (state == AppLifecycleState.paused) _wasInBackground = true;
       if (_ready) _controller.pause();
     } else if (state == AppLifecycleState.resumed) {
-      _reinitialize();
+      // A pulled-down notification bar only pauses: loading the whole video
+      // again is needed only after the app really was in the background.
+      if (_wasInBackground) {
+        _wasInBackground = false;
+        _reinitialize();
+      } else if (_ready) {
+        _controller.play();
+      }
     }
   }
 
@@ -64,13 +77,12 @@ class _VideoBannerState extends State<VideoBanner> with WidgetsBindingObserver {
     // produced the black screen. Rebuild the controller from scratch rather
     // than trusting the existing one is still usable.
     final oldController = _controller;
-    if (mounted) {
-      setState(() => _ready = false);
-    }
-    await oldController.dispose();
-
-    _controller = VideoPlayerController.asset(widget.assetPath);
+    setState(() {
+      _ready = false;
+      _controller = VideoPlayerController.asset(widget.assetPath);
+    });
     await _initVideo();
+    await oldController.dispose();
   }
 
   @override
@@ -117,8 +129,8 @@ class _VideoBannerState extends State<VideoBanner> with WidgetsBindingObserver {
                   ),
                 ),
               ),
-            // Keep a clean black background until the video is ready.
-            if (!_ready) Container(color: Colors.black),
+            // Keep a plain background until the video is ready.
+            if (!_ready) Container(color: AppColors.primaryDark),
           ],
         ),
       ),

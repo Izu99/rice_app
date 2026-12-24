@@ -47,14 +47,14 @@ class PaddyRicePriceRepositoryImpl implements PaddyRicePriceRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
   @override
   Future<Either<Failure, PaddyRicePriceListResponse>> getPricesByDistrict(
     String district, {
-    int limit = 50,
+    int limit = 1000,
     int page = 1,
     String sortBy = 'createdAt',
     String sortOrder = 'desc',
@@ -75,13 +75,13 @@ class PaddyRicePriceRepositoryImpl implements PaddyRicePriceRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
   @override
   Future<Either<Failure, PaddyRicePriceListResponse>> getMyCompanyPrices({
-    int limit = 50,
+    int limit = 1000,
     int page = 1,
     String sortBy = 'createdAt',
     String sortOrder = 'desc',
@@ -101,7 +101,7 @@ class PaddyRicePriceRepositoryImpl implements PaddyRicePriceRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -118,7 +118,7 @@ class PaddyRicePriceRepositoryImpl implements PaddyRicePriceRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -136,7 +136,7 @@ class PaddyRicePriceRepositoryImpl implements PaddyRicePriceRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -171,13 +171,13 @@ class PaddyRicePriceRepositoryImpl implements PaddyRicePriceRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
   @override
   Future<Either<Failure, PaddyRicePriceListResponse>> getAllPricesAdmin({
-    int limit = 50,
+    int limit = 1000,
     int page = 1,
     String? district,
     String? priceType,
@@ -197,7 +197,7 @@ class PaddyRicePriceRepositoryImpl implements PaddyRicePriceRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -215,7 +215,7 @@ class PaddyRicePriceRepositoryImpl implements PaddyRicePriceRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 }

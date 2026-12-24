@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import '../../../../core/shared_widgets/loading_overlay.dart';
@@ -35,18 +34,14 @@ class _DetailedDashboardScreenState extends State<DetailedDashboardScreen>
       if (route != null) {
         sl<AppRouter>().routeObserver.subscribe(this, route);
       }
-    } catch (e) {
-      debugPrint('Error subscribing to route observer: $e');
-    }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     try {
       sl<AppRouter>().routeObserver.unsubscribe(this);
-    } catch (e) {
-      debugPrint('Error unsubscribing from route observer: $e');
-    }
+    } catch (_) {}
     super.dispose();
   }
 
@@ -104,13 +99,6 @@ class _DetailedDashboardScreenState extends State<DetailedDashboardScreen>
       onRefresh: () => context.read<DashboardCubit>().refreshDashboard(),
       title: SiStrings.analytics,
       subtitle: 'System performance & metrics',
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.filter_list_rounded, color: Colors.white),
-          onPressed: () {},
-          tooltip: SiStrings.filter,
-        ),
-      ],
     );
   }
 
@@ -118,15 +106,15 @@ class _DetailedDashboardScreenState extends State<DetailedDashboardScreen>
       DashboardState state, bool isTablet, bool isDesktop) {
     final cards = [
       _StatCardData(SiStrings.totalRevenue, state.formattedMonthlySales,
-          Icons.account_balance_wallet_rounded, AppColors.success, '+12.5%'),
+          Icons.account_balance_wallet_rounded, AppColors.success),
       _StatCardData(SiStrings.paddyPurchases, state.formattedMonthlyPurchases,
-          Icons.shopping_basket_rounded, AppColors.error, '+8.2%'),
+          Icons.shopping_basket_rounded, AppColors.error),
       _StatCardData(SiStrings.expenses, state.formattedMonthlyExpenses,
-          Icons.receipt_long_rounded, AppColors.warning, '+3.1%'),
+          Icons.receipt_long_rounded, AppColors.warning),
       _StatCardData(SiStrings.netProfit, state.formattedMonthlyProfit,
-          Icons.trending_up_rounded, AppColors.primary, '+4.3%'),
+          Icons.trending_up_rounded, AppColors.primary),
       _StatCardData(SiStrings.customerBase, '${state.totalCustomers}',
-          Icons.people_rounded, AppColors.info, '+5.7%'),
+          Icons.people_rounded, AppColors.info),
     ];
 
     return LayoutBuilder(
@@ -156,153 +144,110 @@ class _DetailedDashboardScreenState extends State<DetailedDashboardScreen>
   }
 
   Widget _buildModernStatCard(_StatCardData data) {
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 600),
-      tween: Tween(begin: 0.0, end: 1.0),
-      curve: Curves.easeOutCubic,
-      builder: (context, value, child) {
-        return Transform.scale(
-          scale: value,
-          child: Opacity(
-            opacity: value,
-            child: child,
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color:
+                Colors.black.withOpacity(0.04), // Cleaner, more subtle shadow
+            blurRadius: 15,
+            offset: const Offset(0, 10),
           ),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color:
-                  Colors.black.withOpacity(0.04), // Cleaner, more subtle shadow
-              blurRadius: 15,
-              offset: const Offset(0, 10),
-            ),
-            BoxShadow(
-              color: data.color.withOpacity(0.08), // Color-tinted accent shadow
-              blurRadius: 20,
-              offset: const Offset(0, 5),
-            ),
-          ],
-          border: Border.all(
-            color: AppColors.divider.withOpacity(0.05),
-            width: 1,
+          BoxShadow(
+            color: data.color.withOpacity(0.08), // Color-tinted accent shadow
+            blurRadius: 20,
+            offset: const Offset(0, 5),
           ),
+        ],
+        border: Border.all(
+          color: AppColors.divider.withOpacity(0.05),
+          width: 1,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min, // Keep it compact
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [data.color, data.color.withOpacity(0.8)],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min, // Keep it compact
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [data.color, data.color.withOpacity(0.8)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: data.color.withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
                     ),
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: data.color.withOpacity(0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Icon(data.icon, color: Colors.white, size: 22),
+                  ],
                 ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: data.color.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        data.trend.startsWith('+')
-                            ? Icons.trending_up
-                            : Icons.trending_down,
-                        size: 14,
-                        color: data.color,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        data.trend,
-                        style: TextStyle(
-                          color: data.color,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                child: Icon(data.icon, color: Colors.white, size: 22),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              data.label,
+              style: AppTextStyles.bodyMedium.copyWith(
+                color: AppColors.textPrimary.withOpacity(0.6),
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
             ),
-            const SizedBox(height: 20),
-            FittedBox(
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(
-                data.label,
-                style: AppTextStyles.bodyMedium.copyWith(
-                  color: AppColors.textPrimary.withOpacity(0.6),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: data.value.contains('Rs.')
-                    ? RichText(
-                        text: TextSpan(
-                          children: [
-                            TextSpan(
-                              text: 'Rs. ',
-                              style: AppTextStyles.titleLarge.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: AppColors.textPrimary.withOpacity(0.4),
-                                fontSize: 16, // Smaller currency prefix
-                              ),
+              child: data.value.contains('Rs.')
+                  ? RichText(
+                      text: TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Rs. ',
+                            style: AppTextStyles.titleLarge.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.textPrimary.withOpacity(0.4),
+                              fontSize: 16, // Smaller currency prefix
                             ),
-                            TextSpan(
-                              text: data.value.replaceAll('Rs. ', ''),
-                              style: AppTextStyles.titleLarge.copyWith(
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.textPrimary,
-                                fontSize: 28, // Slightly larger amount
-                                letterSpacing: -0.5,
-                              ),
+                          ),
+                          TextSpan(
+                            text: data.value.replaceAll('Rs. ', ''),
+                            style: AppTextStyles.titleLarge.copyWith(
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.textPrimary,
+                              fontSize: 28, // Slightly larger amount
+                              letterSpacing: -0.5,
                             ),
-                          ],
-                        ),
-                      )
-                    : Text(
-                        data.value,
-                        style: AppTextStyles.titleLarge.copyWith(
-                          fontWeight: FontWeight.w900,
-                          color: AppColors.textPrimary,
-                          fontSize: 28,
-                          letterSpacing: -0.5,
-                        ),
+                          ),
+                        ],
                       ),
-              ),
+                    )
+                  : Text(
+                      data.value,
+                      style: AppTextStyles.titleLarge.copyWith(
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.textPrimary,
+                        fontSize: 28,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -801,10 +746,6 @@ class _DetailedDashboardScreenState extends State<DetailedDashboardScreen>
               '${state.totalRiceSoldKg.toStringAsFixed(0)} kg',
               'ප්‍රමාණය',
               AppColors.info),
-          _buildMetricRow(
-              SiStrings.millingOutput, '95%', 'ඉතා හොඳයි', AppColors.success),
-          _buildMetricRow(
-              SiStrings.wasteRatio, '2.5%', 'ප්‍රශස්තයි', AppColors.warning),
         ],
       ),
     );
@@ -962,11 +903,6 @@ class _DetailedDashboardScreenState extends State<DetailedDashboardScreen>
                     '${state.lowStockCount} ${SiStrings.items}',
                     Icons.warning_amber_rounded,
                   ),
-                  _buildInventoryItem(
-                    SiStrings.totalItemsCount,
-                    '${state.lowStockItems.length + 10}',
-                    Icons.inventory_rounded,
-                  ),
                 ],
               );
             },
@@ -1045,7 +981,6 @@ class _StatCardData {
   final String value;
   final IconData icon;
   final Color color;
-  final String trend;
 
-  _StatCardData(this.label, this.value, this.icon, this.color, this.trend);
+  _StatCardData(this.label, this.value, this.icon, this.color);
 }

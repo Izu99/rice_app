@@ -5,7 +5,8 @@ import '../../../domain/entities/store_listing_entity.dart';
 import '../../models/store_listing_model.dart';
 
 abstract class StoreListingRemoteDataSource {
-  Future<StoreListingsResponse> getListings({StoreCategory? category, int page = 1, int limit = 50});
+  Future<StoreListingsResponse> getListings(
+      {StoreCategory? category, int page = 1, int limit = 50});
   Future<Map<String, dynamic>> getStats();
   Future<List<StoreListingModel>> getMyListings();
   Future<StoreListingModel> createListing({
@@ -31,7 +32,8 @@ class StoreListingRemoteDataSourceImpl implements StoreListingRemoteDataSource {
 
   Exception _mapFailure(Failure f) {
     if (f is NetworkFailure) return NetworkException(message: f.message);
-    if (f is AuthFailure) return AuthException(message: f.message, statusCode: f.code);
+    if (f is AuthFailure)
+      return AuthException(message: f.message, statusCode: f.code);
     return ServerException(message: f.message);
   }
 
@@ -41,7 +43,10 @@ class StoreListingRemoteDataSourceImpl implements StoreListingRemoteDataSource {
     int page = 1,
     int limit = 50,
   }) async {
-    final params = <String, dynamic>{'page': page.toString(), 'limit': limit.toString()};
+    final params = <String, dynamic>{
+      'page': page.toString(),
+      'limit': limit.toString()
+    };
     if (category != null) params['category'] = _catToString(category);
 
     final either = await apiService.get(_base, queryParameters: params);
@@ -49,7 +54,8 @@ class StoreListingRemoteDataSourceImpl implements StoreListingRemoteDataSource {
       (f) => throw _mapFailure(f),
       (response) {
         if (response.success && response.data != null) {
-          return StoreListingsResponse.fromJson(response.data as Map<String, dynamic>);
+          return StoreListingsResponse.fromJson(
+              response.data as Map<String, dynamic>);
         }
         throw ServerException(message: response.message ?? 'Unknown error');
       },
@@ -78,7 +84,9 @@ class StoreListingRemoteDataSourceImpl implements StoreListingRemoteDataSource {
       (response) {
         if (response.success && response.data != null) {
           final list = response.data as List<dynamic>;
-          return list.map((e) => StoreListingModel.fromJson(e as Map<String, dynamic>)).toList();
+          return list
+              .map((e) => StoreListingModel.fromJson(e as Map<String, dynamic>))
+              .toList();
         }
         throw ServerException(message: response.message ?? 'Unknown error');
       },
@@ -112,7 +120,8 @@ class StoreListingRemoteDataSourceImpl implements StoreListingRemoteDataSource {
       (f) => throw _mapFailure(f),
       (response) {
         if (response.success && response.data != null) {
-          return StoreListingModel.fromJson(response.data as Map<String, dynamic>);
+          return StoreListingModel.fromJson(
+              response.data as Map<String, dynamic>);
         }
         throw ServerException(message: response.message ?? 'Unknown error');
       },
@@ -120,13 +129,15 @@ class StoreListingRemoteDataSourceImpl implements StoreListingRemoteDataSource {
   }
 
   @override
-  Future<StoreListingModel> updateListing(String id, Map<String, dynamic> data) async {
+  Future<StoreListingModel> updateListing(
+      String id, Map<String, dynamic> data) async {
     final either = await apiService.put('$_base/$id', data: data);
     return either.fold(
       (f) => throw _mapFailure(f),
       (response) {
         if (response.success && response.data != null) {
-          return StoreListingModel.fromJson(response.data as Map<String, dynamic>);
+          return StoreListingModel.fromJson(
+              response.data as Map<String, dynamic>);
         }
         throw ServerException(message: response.message ?? 'Unknown error');
       },

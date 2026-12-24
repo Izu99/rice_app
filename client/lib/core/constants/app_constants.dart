@@ -65,7 +65,7 @@ class AppConstants {
   // ==================== TIMEOUTS ====================
 
   /// Connection timeout duration
-  static const Duration connectionTimeout = Duration(seconds: 30);
+  static const Duration connectionTimeout = Duration(seconds: 15);
 
   /// Receive timeout duration
   static const Duration receiveTimeout = Duration(seconds: 30);
@@ -122,7 +122,7 @@ class AppConstants {
   // ==================== VALIDATION ====================
 
   /// Minimum password length
-  static const int minPasswordLength = 6;
+  static const int minPasswordLength = 8;
 
   /// Maximum password length
   static const int maxPasswordLength = 50;

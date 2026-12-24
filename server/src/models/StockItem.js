@@ -80,7 +80,7 @@ StockItemSchema.index({ clientId: 1 }, { unique: true, sparse: true })
 
 // Virtual for total value
 StockItemSchema.virtual('totalValue').get(function () {
-  return this.totalWeightKg * this.pricePerKg
+  return this.totalWeightKg * (this.avgPurchasePrice ?? this.pricePerKg)
 })
 
 // Virtual for low stock status
@@ -100,65 +100,11 @@ StockItemSchema.pre('save', function (next) {
   next()
 })
 
-// Method to update stock
-StockItemSchema.methods.updateStock = async function (weightKg, bags = 0, operation = 'add') {
-  const weightChange = operation === 'subtract' ? -weightKg : weightKg
-  const bagChange = operation === 'subtract' ? -bags : bags
-
-  this.totalWeightKg += weightChange
-  this.totalBags += bagChange
-
-  // Ensure stock doesn't go negative
-  if (this.totalWeightKg < 0) this.totalWeightKg = 0
-  if (this.totalBags < 0) this.totalBags = 0
-
-  return this.save()
-}
-
-// Method to update average purchase price (weighted average)
-StockItemSchema.methods.updateAvgPurchasePrice = async function (newPrice, quantityToAdd) {
-  if (!this.avgPurchasePrice || this.totalWeightKg === 0) {
-    this.avgPurchasePrice = newPrice
-  } else {
-    const currentTotalValue = this.avgPurchasePrice * this.totalWeightKg
-    const addedValue = newPrice * quantityToAdd
-    const newTotalWeight = this.totalWeightKg + quantityToAdd
-
-    if (newTotalWeight > 0) {
-      this.avgPurchasePrice = (currentTotalValue + addedValue) / newTotalWeight
-    } else {
-      this.avgPurchasePrice = newPrice
-    }
-  }
-
-  return this.save()
-}
-
-// Static method to get stock summary for company
-StockItemSchema.statics.getStockSummary = async function (companyId) {
-  const summary = await this.aggregate([
-    { $match: { companyId, isActive: true } },
-    {
-      $group: {
-        _id: '$itemType',
-        totalKg: { $sum: '$totalWeightKg' },
-        totalBags: { $sum: '$totalBags' },
-        totalValue: { $sum: { $multiply: ['$totalWeightKg', '$pricePerKg'] } },
-        itemCount: { $sum: 1 }
-      }
-    }
-  ])
-
-  return {
-    paddy: summary.find(s => s._id === 'paddy') || { totalKg: 0, totalBags: 0, totalValue: 0, itemCount: 0 },
-    rice: summary.find(s => s._id === 'rice') || { totalKg: 0, totalBags: 0, totalValue: 0, itemCount: 0 }
-  }
-}
-
 // Method to get item details with status
 StockItemSchema.methods.getDetails = function () {
   return {
     id: this._id,
+    companyId: this.companyId,
     name: this.name,
     itemType: this.itemType,
     totalWeightKg: this.totalWeightKg,
@@ -171,7 +117,12 @@ StockItemSchema.methods.getDetails = function () {
     description: this.description,
     sourceMillingBatch: this.sourceMillingBatch,
     isActive: this.isActive,
-    lastUpdated: this.updatedAt
+    createdAt: this.createdAt,
+    updatedAt: this.updatedAt,
+    lastUpdated: this.updatedAt,
+    // The names the app reads
+    average_price_per_kg: this.avgPurchasePrice ?? this.pricePerKg,
+    minimum_stock: this.minimumStock
   }
 }
 

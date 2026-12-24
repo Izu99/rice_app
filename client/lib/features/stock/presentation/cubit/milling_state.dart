@@ -12,13 +12,7 @@ class MillingState extends Equatable {
   final double outputRiceKg;
   final double millingPercentage;
   final double brokenRiceKg;
-  final double huskKg;
-  final double wastageKg;
   final String? errorMessage;
-  final DateTime? millingDate;
-  final String? batchNumber;
-  final List<Map<String, dynamic>> pendingMillings;
-  final List<Map<String, dynamic>> millingHistory;
 
   const MillingState({
     this.status = MillingStatus.initial,
@@ -29,27 +23,37 @@ class MillingState extends Equatable {
     this.outputRiceKg = 0.0,
     this.millingPercentage = 65.0, // Default milling percentage
     this.brokenRiceKg = 0.0,
-    this.huskKg = 0.0,
-    this.wastageKg = 0.0,
     this.errorMessage,
-    this.millingDate,
-    this.batchNumber,
-    this.pendingMillings = const [],
-    this.millingHistory = const [],
   });
 
   factory MillingState.initial() => const MillingState();
 
-  // Calculate expected outputs based on input
-  double get expectedRiceKg => inputPaddyKg * (millingPercentage / 100);
-  double get expectedBrokenRiceKg => inputPaddyKg * 0.08; // 8% broken rice
-  double get expectedHuskKg => inputPaddyKg * 0.20; // 20% husk
-  double get expectedWastageKg => inputPaddyKg * 0.07; // 7% wastage
+  double get expectedRiceKg => inputPaddyKg * millingPercentage / 100;
+
+  /// The weighed rice, or the expected rice when it was not weighed
+  double get riceKg => outputRiceKg > 0
+      ? outputRiceKg
+      : (expectedRiceKg * 100).roundToDouble() / 100;
+
+  // What is not rice is usually 8 parts broken rice, 20 husk and 7 dust.
+  double get _rest => inputPaddyKg - expectedRiceKg;
+  double get expectedBrokenRiceKg => _rest * 8 / 35;
+  double get expectedHuskKg => _rest * 20 / 35;
+  double get expectedWastageKg => _rest * 7 / 35;
+
+  bool get isProcessing => status == MillingStatus.processing;
+
+  bool get isOverStock =>
+      selectedPaddy != null && inputPaddyKg > selectedPaddy!.totalWeightKg;
+
+  bool get isOutputTooMuch => riceKg + brokenRiceKg > inputPaddyKg;
 
   bool get canProcess =>
       selectedPaddy != null &&
       inputPaddyKg > 0 &&
-      inputPaddyKg <= (selectedPaddy?.totalWeightKg ?? 0);
+      !isOverStock &&
+      inputPaddyBags <= selectedPaddy!.totalBags &&
+      !isOutputTooMuch;
 
   MillingState copyWith({
     MillingStatus? status,
@@ -60,13 +64,7 @@ class MillingState extends Equatable {
     double? outputRiceKg,
     double? millingPercentage,
     double? brokenRiceKg,
-    double? huskKg,
-    double? wastageKg,
     String? errorMessage,
-    DateTime? millingDate,
-    String? batchNumber,
-    List<Map<String, dynamic>>? pendingMillings,
-    List<Map<String, dynamic>>? millingHistory,
     bool clearSelectedPaddy = false,
   }) {
     return MillingState(
@@ -79,13 +77,7 @@ class MillingState extends Equatable {
       outputRiceKg: outputRiceKg ?? this.outputRiceKg,
       millingPercentage: millingPercentage ?? this.millingPercentage,
       brokenRiceKg: brokenRiceKg ?? this.brokenRiceKg,
-      huskKg: huskKg ?? this.huskKg,
-      wastageKg: wastageKg ?? this.wastageKg,
       errorMessage: errorMessage,
-      millingDate: millingDate ?? this.millingDate,
-      batchNumber: batchNumber ?? this.batchNumber,
-      pendingMillings: pendingMillings ?? this.pendingMillings,
-      millingHistory: millingHistory ?? this.millingHistory,
     );
   }
 
@@ -99,12 +91,6 @@ class MillingState extends Equatable {
         outputRiceKg,
         millingPercentage,
         brokenRiceKg,
-        huskKg,
-        wastageKg,
         errorMessage,
-        millingDate,
-        batchNumber,
-        pendingMillings,
-        millingHistory,
       ];
 }

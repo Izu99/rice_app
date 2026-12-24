@@ -44,9 +44,6 @@ class _LoginScreenState extends State<LoginScreen> {
       // Auto-detect if it's email or phone
       _isPhoneLogin = !state.savedIdentifier!.contains('@');
     }
-    if (state.savedPassword != null && state.rememberMe) {
-      _passwordController.text = state.savedPassword!;
-    }
   }
 
   @override
@@ -72,49 +69,17 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// There is no SMS service, so a forgotten password is reset by a person.
   void _onForgotPassword() {
-    _showForgotPasswordDialog();
-  }
-
-  void _showForgotPasswordDialog() {
-    final phoneController = TextEditingController();
-
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(SiStrings.resetPassword),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              SiStrings.enterPhoneForOtp,
-              style: const TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: phoneController,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: SiStrings.phoneNumber,
-                prefixIcon: Icon(Icons.phone),
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
+        title: Text(SiStrings.forgotPassword),
+        content: Text(SiStrings.forgotPasswordHelp),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(SiStrings.cancel),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              context.read<AuthCubit>().requestPasswordReset(
-                    phoneController.text.trim(),
-                  );
-            },
-            child: Text(SiStrings.sendOtp),
+            child: Text(SiStrings.ok),
           ),
         ],
       ),
@@ -153,22 +118,6 @@ class _LoginScreenState extends State<LoginScreen> {
               duration: const Duration(seconds: 5),
             ),
           );
-        }
-
-        // Handle password reset
-        if (state.passwordResetStatus == PasswordResetStatus.otpSent) {
-          _showOtpDialog();
-        }
-
-        if (state.passwordResetStatus == PasswordResetStatus.success) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('මුරපදය සාර්ථකව යාවත්කාලීන කරන ලදී.'),
-              backgroundColor: AppColors.success,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-          context.read<AuthCubit>().resetPasswordResetStatus();
         }
       },
       builder: (context, state) {
@@ -391,169 +340,6 @@ class _LoginScreenState extends State<LoginScreen> {
           textAlign: TextAlign.center,
         ),
       ],
-    );
-  }
-
-  void _showOtpDialog() {
-    final otpController = TextEditingController();
-    final newPasswordController = TextEditingController();
-    final confirmPasswordController = TextEditingController();
-    final identifier = _identifierController.text.trim();
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => BlocProvider.value(
-        value: context.read<AuthCubit>(),
-        child: BlocBuilder<AuthCubit, AuthState>(
-          builder: (context, state) {
-            final isOtpVerified =
-                state.passwordResetStatus == PasswordResetStatus.otpVerified;
-
-            return AlertDialog(
-              title: Text(
-                  isOtpVerified ? SiStrings.newPassword : SiStrings.enterOtp),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!isOtpVerified) ...[
-                      Text(
-                        'ඔබගේ $identifier අංකයට ලැබුණු OTP කේතය ඇතුළත් කරන්න',
-                        style: const TextStyle(color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: otpController,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          letterSpacing: 8,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        decoration: const InputDecoration(
-                          hintText: '------',
-                          counterText: '',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () {
-                          context.read<AuthCubit>().resendOtp(identifier);
-                        },
-                        child: const Text('OTP නැවත යවන්න'),
-                      ),
-                    ] else ...[
-                      TextField(
-                        controller: newPasswordController,
-                        obscureText: !state.isPasswordVisible,
-                        decoration: InputDecoration(
-                          labelText: SiStrings.newPassword,
-                          prefixIcon: const Icon(Icons.lock),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              state.isPasswordVisible
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                            ),
-                            onPressed: () {
-                              context
-                                  .read<AuthCubit>()
-                                  .togglePasswordVisibility();
-                            },
-                          ),
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      TextField(
-                        controller: confirmPasswordController,
-                        obscureText: !state.isConfirmPasswordVisible,
-                        decoration: InputDecoration(
-                          labelText: SiStrings.confirmPassword,
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          suffixIcon: IconButton(
-                            icon: Icon(
-                              state.isConfirmPasswordVisible
-                                  ? Icons.visibility_off
-                                  : Icons.visibility,
-                            ),
-                            onPressed: () {
-                              context
-                                  .read<AuthCubit>()
-                                  .toggleConfirmPasswordVisibility();
-                            },
-                          ),
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                    ],
-                    if (state.errorMessage != null) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        state.errorMessage!,
-                        style: const TextStyle(color: AppColors.error),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(dialogContext);
-                    context.read<AuthCubit>().resetPasswordResetStatus();
-                  },
-                  child: Text(SiStrings.cancel),
-                ),
-                ElevatedButton(
-                  onPressed: state.passwordResetStatus ==
-                              PasswordResetStatus.verifyingOtp ||
-                          state.passwordResetStatus ==
-                              PasswordResetStatus.resettingPassword
-                      ? null
-                      : () {
-                          if (!isOtpVerified) {
-                            context.read<AuthCubit>().verifyOtp(
-                                  phone: identifier,
-                                  otp: otpController.text.trim(),
-                                );
-                          } else {
-                            context.read<AuthCubit>().resetPassword(
-                                  phone: identifier,
-                                  otp: otpController.text.trim(),
-                                  newPassword: newPasswordController.text,
-                                  confirmPassword:
-                                      confirmPasswordController.text,
-                                );
-                            if (state.passwordResetStatus ==
-                                PasswordResetStatus.success) {
-                              Navigator.pop(dialogContext);
-                            }
-                          }
-                        },
-                  child: state.passwordResetStatus ==
-                              PasswordResetStatus.verifyingOtp ||
-                          state.passwordResetStatus ==
-                              PasswordResetStatus.resettingPassword
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(isOtpVerified
-                          ? SiStrings.resetPassword
-                          : SiStrings.verify),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
     );
   }
 }

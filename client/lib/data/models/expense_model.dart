@@ -27,7 +27,7 @@ class ExpenseModel {
       category: ExpenseCategory.fromString(json['category'] ?? 'other'),
       amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
       date: json['expenseDate'] != null
-          ? DateTime.parse(json['expenseDate'])
+          ? DateTime.parse(json['expenseDate']).toLocal()
           : DateTime.now(),
       notes: json['notes'],
       createdByName: json['createdBy'] != null
@@ -40,10 +40,11 @@ class ExpenseModel {
 
   Map<String, dynamic> toJson() {
     return {
+      if (id.isNotEmpty) 'clientId': id,
       'title': title,
       'category': category.value,
       'amount': amount,
-      'expenseDate': date.toIso8601String(),
+      'expenseDate': date.toUtc().toIso8601String(),
       'notes': notes,
     };
   }

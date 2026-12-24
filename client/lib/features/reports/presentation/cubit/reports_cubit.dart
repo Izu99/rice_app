@@ -1,138 +1,47 @@
-// lib/features/reports/presentation/cubit/reports_cubit.dart
-
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../../domain/repositories/report_repository.dart';
-import '../../../../domain/repositories/auth_repository.dart';
 import 'reports_state.dart';
 
 class ReportsCubit extends Cubit<ReportsState> {
   final ReportRepository _reportRepository;
-  final AuthRepository _authRepository;
 
-  ReportsCubit({
-    required ReportRepository reportRepository,
-    required AuthRepository authRepository,
-  })  : _reportRepository = reportRepository,
-        _authRepository = authRepository,
-        super(ReportsState.initial());
+  /// Goes up at logout, so a late answer cannot show the old company's figures
+  int _session = 0;
 
-  Future<void> loadDailyReport([DateTime? date]) async {
-    emit(state.copyWith(
-        status: ReportsStatus.loading, selectedDate: date ?? DateTime.now()));
+  ReportsCubit({required ReportRepository reportRepository})
+      : _reportRepository = reportRepository,
+        super(const ReportsState());
 
-    final userResult = await _authRepository.getCurrentUser();
-    final user = userResult.fold((l) => null, (r) => r);
-    if (user == null) return;
+  Future<void> loadDashboardSummary() => _load(
+      _reportRepository.getDashboardSummary,
+      (report) => state.copyWith(dashboardSummary: report));
 
-    final result = await _reportRepository.generateDailyReport(
-      date: date ?? DateTime.now(),
-      companyId: user.companyId,
-      generatedById: user.id,
-    );
+  Future<void> loadStockReport() => _load(_reportRepository.getStockReport,
+      (report) => state.copyWith(stockReport: report));
 
-    result.fold(
-      (failure) => emit(state.copyWith(
-          status: ReportsStatus.error, errorMessage: failure.message)),
-      (report) => emit(
-          state.copyWith(status: ReportsStatus.loaded, dailyReport: report)),
-    );
-  }
+  Future<void> loadCustomerReport() => _load(
+      _reportRepository.getCustomerReport,
+      (report) => state.copyWith(customerReport: report));
 
-  Future<void> loadMonthlyReport({int? year, int? month}) async {
-    final y = year ?? state.selectedYear;
-    final m = month ?? state.selectedMonth;
-    emit(state.copyWith(
-        status: ReportsStatus.loading, selectedYear: y, selectedMonth: m));
-
-    final userResult = await _authRepository.getCurrentUser();
-    final user = userResult.fold((l) => null, (r) => r);
-    if (user == null) return;
-
-    final result = await _reportRepository.generateMonthlyReport(
-      year: y,
-      month: m,
-      companyId: user.companyId,
-      generatedById: user.id,
-    );
-
-    result.fold(
-      (failure) => emit(state.copyWith(
-          status: ReportsStatus.error, errorMessage: failure.message)),
-      (report) => emit(
-          state.copyWith(status: ReportsStatus.loaded, monthlyReport: report)),
-    );
-  }
-
-  Future<void> loadDashboardSummary() async {
+  Future<void> _load(
+    Future<Report> Function() request,
+    ReportsState Function(Map<String, dynamic>) put,
+  ) async {
+    final session = _session;
     emit(state.copyWith(status: ReportsStatus.loading));
-
-    final result = await _reportRepository.getDashboardSummary();
-
-    result.fold(
-      (failure) => emit(state.copyWith(
-          status: ReportsStatus.error, errorMessage: failure.message)),
-      (summary) => emit(state.copyWith(
-          status: ReportsStatus.loaded, dashboardSummary: summary)),
-    );
-  }
-
-  Future<void> exportToPdf() async {
-    if (state.dailyReport == null) return;
-    emit(state.copyWith(status: ReportsStatus.exporting));
-
-    final result =
-        await _reportRepository.exportReportToPdf(state.dailyReport!);
-
-    result.fold(
-      (failure) => emit(state.copyWith(
-          status: ReportsStatus.loaded, errorMessage: failure.message)),
-      (path) => emit(
-          state.copyWith(status: ReportsStatus.loaded, exportedFilePath: path)),
-    );
-  }
-
-  Future<void> loadStockReport() async {
-    emit(state.copyWith(status: ReportsStatus.loading));
-
-    final result = await _reportRepository.getStockReport();
-
-    result.fold(
-      (failure) => emit(state.copyWith(
-          status: ReportsStatus.error, errorMessage: failure.message)),
-      (report) => emit(
-          state.copyWith(status: ReportsStatus.loaded, stockReport: report)),
-    );
-  }
-
-  Future<void> loadCustomerReport(
-      {String? customerId, DateTime? startDate, DateTime? endDate}) async {
-    emit(state.copyWith(status: ReportsStatus.loading));
-
-    final result = await _reportRepository.getCustomerReport(
-      customerId: customerId,
-      startDate: startDate,
-      endDate: endDate,
-    );
-
-    result.fold(
-      (failure) => emit(state.copyWith(
-          status: ReportsStatus.error, errorMessage: failure.message)),
-      (report) => emit(
-          state.copyWith(status: ReportsStatus.loaded, customerReport: report)),
-    );
-  }
-
-  void changeDate(DateTime date) {
-    emit(state.copyWith(selectedDate: date));
-    loadDailyReport(date);
-  }
-
-  void changeMonth(int year, int month) {
-    loadMonthlyReport(year: year, month: month);
+    final result = await request();
+    if (session != _session || isClosed) return;
+    emit(result.fold(
+      (failure) => state.copyWith(
+          status: ReportsStatus.error, errorMessage: failure.message),
+      (report) => put(report).copyWith(status: ReportsStatus.loaded),
+    ));
   }
 
   /// Reset reports state (on logout)
   void reset() {
-    emit(ReportsState.initial());
+    _session++;
+    emit(const ReportsState());
   }
 }

@@ -60,7 +60,6 @@ class SellInjection {
     // Cubits
     _sl.registerLazySingleton<SellCubit>(
       () => SellCubit(
-        customerRepository: _sl<CustomerRepository>(),
         stockRepository: _sl<StockRepository>(),
         transactionRepository: _sl<TransactionRepository>(),
         authRepository: _sl<AuthRepository>(),

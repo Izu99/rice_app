@@ -3,7 +3,7 @@ const User = require('../models/User')
 async function seedAdmin () {
   try {
     // Check if admin already exists
-    const existingAdmin = await User.findOne({ role: 'admin' })
+    const existingAdmin = await User.findOne({ role: 'admin', companyId: null })
 
     if (existingAdmin) {
       console.log('✅ Admin already exists:', existingAdmin.email)
@@ -48,7 +48,7 @@ module.exports = seedAdmin
 // Allow direct execution
 if (require.main === module) {
   require('dotenv').config()
-  const connectDB = require('../config/database')
+  const { connectDB } = require('../config/database')
 
   connectDB().then(() => {
     seedAdmin().then(() => {

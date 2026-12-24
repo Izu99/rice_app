@@ -1,21 +1,17 @@
 const express = require('express')
 const router = express.Router()
-const expenseController = require('../controllers/expenseController')
 const auth = require('../middleware/auth')
 const companyGuard = require('../middleware/companyGuard')
+const roleGuard = require('../middleware/roleGuard')
+const e = require('../controllers/expenseController')
 
-// Apply authentication and company isolation to all routes
-router.use(auth)
-router.use(companyGuard)
+router.use(auth, companyGuard, roleGuard.read)
+require('../utils/idParam')(router)
 
-router.route('/')
-  .get(expenseController.getExpenses)
-  .post(expenseController.createExpense)
-
-router.get('/summary', expenseController.getExpenseSummary)
-
-router.route('/:id')
-  .put(expenseController.updateExpense)
-  .delete(expenseController.deleteExpense)
+router.get('/', e.getExpenses)
+router.get('/summary', e.getExpenseSummary)
+router.post('/', roleGuard.work, e.createExpense)
+router.put('/:id', roleGuard.manage, e.updateExpense)
+router.delete('/:id', roleGuard.manage, e.deleteExpense)
 
 module.exports = router

@@ -346,7 +346,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               validator: (value) {
                 if (value == null || value.isEmpty) return 'Required';
-                if (value.length < 6) return 'Minimum 6 characters';
+                if (value.length < 8) return SiStrings.passwordTooShort;
                 return null;
               },
             ),

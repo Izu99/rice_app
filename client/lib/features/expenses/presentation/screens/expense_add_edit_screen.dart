@@ -3,8 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/shared_widgets/h_app_bar.dart';
 import '../../../../core/shared_widgets/app_page_scaffold.dart';
 import '../../../../core/constants/si_strings.dart';
 import '../../../../core/constants/enums.dart';
@@ -59,7 +57,12 @@ class _ExpenseAddEditScreenState extends State<ExpenseAddEditScreen> {
                 backgroundColor: AppColors.success),
           );
           context.pop(true);
-          context.read<ExpensesCubit>().resetStatus();
+        } else if (state.status == ExpensesStatus.error) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+                content: Text(state.errorMessage ?? ''),
+                backgroundColor: AppColors.error),
+          );
         }
       },
       child: AppPageScaffold(
@@ -92,11 +95,12 @@ class _ExpenseAddEditScreenState extends State<ExpenseAddEditScreen> {
                   controller: _amountController,
                   label: 'මුදල (රු.) (අනිවාර්යයි)',
                   icon: Icons.payments,
-                  keyboardType: TextInputType.number,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                   validator: (v) {
                     if (v == null || v.isEmpty)
                       return 'කරුණාකර මුදලක් ඇතුළත් කරන්න';
-                    if (double.tryParse(v) == null)
+                    if ((double.tryParse(v) ?? 0) <= 0)
                       return 'කරුණාකර නිවැරදි මුදලක් ඇතුළත් කරන්න';
                     return null;
                   },

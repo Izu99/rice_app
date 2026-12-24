@@ -2,7 +2,6 @@
 
 import 'package:get_it/get_it.dart';
 import '../../domain/repositories/report_repository.dart';
-import '../../domain/repositories/auth_repository.dart';
 import 'presentation/cubit/reports_cubit.dart';
 
 class ReportsInjection {
@@ -12,7 +11,6 @@ class ReportsInjection {
     _sl.registerLazySingleton<ReportsCubit>(
       () => ReportsCubit(
         reportRepository: _sl<ReportRepository>(),
-        authRepository: _sl<AuthRepository>(),
       ),
     );
   }

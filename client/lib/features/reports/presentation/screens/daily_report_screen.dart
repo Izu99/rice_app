@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../../../core/utils/number_formatter.dart';
@@ -7,14 +6,15 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/shared_widgets/loading_overlay.dart';
 import '../../../../core/constants/si_strings.dart';
-import '../../../../core/shared_widgets/h_app_bar.dart';
 import '../../../../core/shared_widgets/app_page_scaffold.dart';
 import '../../../../domain/entities/transaction_entity.dart';
 import '../../../../domain/entities/expense_entity.dart';
 import 'dart:convert';
 import 'package:printing/printing.dart';
 import '../../../../domain/repositories/transaction_repository.dart';
+import '../../../../core/errors/failures.dart';
 import '../../../../domain/repositories/expense_repository.dart';
+import '../../../../domain/repositories/report_repository.dart';
 import '../../../../injection_container.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/utils/report_pdf_generator.dart';
@@ -23,7 +23,9 @@ import '../widgets/export_button.dart';
 enum ReportPeriod { day, week, month }
 
 class DailyReportScreen extends StatefulWidget {
-  const DailyReportScreen({super.key});
+  final DateTimeRange? initialRange;
+
+  const DailyReportScreen({super.key, this.initialRange});
 
   @override
   State<DailyReportScreen> createState() => _DailyReportScreenState();
@@ -35,6 +37,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
   DateTimeRange? _selectedDateRange;
   DateTime? _chartSelectedDate;
   bool _isLoading = false;
+  int _request = 0;
 
   List<TransactionEntity> _transactions = [];
   List<ExpenseEntity> _expenses = [];
@@ -54,10 +57,17 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedDateRange = widget.initialRange;
+    _selectedDate = widget.initialRange?.start ?? _selectedDate;
     _loadData();
   }
 
+  /// The day [days] after [day]
+  DateTime _plus(DateTime day, int days) =>
+      DateTime(day.year, day.month, day.day + days);
+
   Future<void> _loadData() async {
+    final request = ++_request;
     setState(() => _isLoading = true);
 
     try {
@@ -105,111 +115,73 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
           break;
       }
 
-      // Fetch all transactions and expenses
-      final allTxnsResult = await txnRepo.getAllTransactions();
-      final allExpensesResult = await expRepo.getExpenses();
+      // A day picked in the chart narrows the figures and lists, not the chart
+      final picked = _chartSelectedDate;
+      final from = picked == null ? startDate : _plus(picked, 0);
+      final until = picked == null ? endDate : _plus(picked, 1);
+      DateTime last(DateTime end) =>
+          end.subtract(const Duration(milliseconds: 1));
 
-      List<TransactionEntity> allTxns = [];
-      List<ExpenseEntity> allExpenses = [];
+      final (bills, costs, totals) = await (
+        sl<TransactionRepository>().getTransactionsByDateRange(
+            startDate: startDate, endDate: last(endDate)),
+        sl<ExpenseRepository>()
+            .getExpenses(startDate: startDate, endDate: last(endDate)),
+        sl<ReportRepository>()
+            .getStatistics(startDate: from, endDate: last(until)),
+      ).wait;
+      if (!mounted || request != _request) return;
 
-      allTxnsResult.fold(
-        (l) {
-          // Handle failure silently, list remains empty
-          return const [];
-        },
-        (r) {
-          allTxns = r;
-          return r;
-        },
-      );
+      Never fail(Failure failure) => throw failure;
+      final allTxns = bills
+          .fold(fail, (list) => list)
+          .where((t) => t.status != TransactionStatus.cancelled)
+          .toList();
+      final allExpenses = costs.fold(fail, (list) => list);
+      final figures = totals.fold(fail, (map) => map);
 
-      allExpensesResult.fold(
-        (l) {
-          // Handle failure silently, list remains empty
-          return const [];
-        },
-        (r) {
-          allExpenses = r;
-          return r;
-        },
-      );
+      bool inside(DateTime time) =>
+          !time.isBefore(from) && time.isBefore(until);
+      double figure(String name) => (figures[name] as num?)?.toDouble() ?? 0;
 
-      // Filter for the period or specific chart-selected date
-      DateTime filterStart, filterEnd;
+      _transactions = allTxns.where((t) => inside(t.transactionDate)).toList();
+      _expenses = allExpenses.where((e) => inside(e.date)).toList();
+      _totalBuy = figure('buyAmount');
+      _totalSell = figure('sellAmount');
+      _totalExpenses = figure('expenses');
+      _profit = figure('profit');
 
-      if (_chartSelectedDate != null) {
-        // Show only the selected day from chart
-        filterStart = DateTime(_chartSelectedDate!.year,
-            _chartSelectedDate!.month, _chartSelectedDate!.day);
-        filterEnd = filterStart.add(const Duration(days: 1));
-      } else {
-        filterStart = startDate;
-        filterEnd = endDate;
-      }
-
-      _transactions = allTxns.where((t) {
-        return t.transactionDate
-                .isAfter(filterStart.subtract(const Duration(seconds: 1))) &&
-            t.transactionDate.isBefore(filterEnd);
-      }).toList();
-
-      _expenses = allExpenses.where((e) {
-        return e.date
-                .isAfter(filterStart.subtract(const Duration(seconds: 1))) &&
-            e.date.isBefore(filterEnd);
-      }).toList();
-
-      // Calculate summary
-      _totalBuy = 0;
-      _totalSell = 0;
-
-      for (var t in _transactions) {
+      _buyData = {for (final day in _periodDates) day: 0};
+      _sellData = {for (final day in _periodDates) day: 0};
+      _expenseData = {for (final day in _periodDates) day: 0};
+      void add(Map<DateTime, double> data, DateTime time, double amount) =>
+          data.update(_plus(time, 0), (sum) => sum + amount,
+              ifAbsent: () => amount);
+      for (final t in allTxns) {
         if (t.type == TransactionType.buy) {
-          _totalBuy += t.totalAmount;
+          add(_buyData, t.transactionDate, t.totalAmount);
         } else if (t.type == TransactionType.sell) {
-          _totalSell += t.totalAmount;
+          add(_sellData, t.transactionDate, t.totalAmount);
         }
       }
-
-      _totalExpenses = _expenses.fold(0.0, (sum, e) => sum + e.amount);
-      _profit = _totalSell - _totalBuy - _totalExpenses;
-
-      // Build chart data for the entire period
-      _buyData.clear();
-      _sellData.clear();
-      _expenseData.clear();
-
-      for (var date in _periodDates) {
-        final dayStart = DateTime(date.year, date.month, date.day);
-        final dayEnd = dayStart.add(const Duration(days: 1));
-
-        final dayTxns = allTxns.where((t) =>
-            t.transactionDate
-                .isAfter(dayStart.subtract(const Duration(seconds: 1))) &&
-            t.transactionDate.isBefore(dayEnd));
-
-        final dayExpenses = allExpenses.where((e) =>
-            e.date.isAfter(dayStart.subtract(const Duration(seconds: 1))) &&
-            e.date.isBefore(dayEnd));
-
-        double dayBuy = 0;
-        double daySell = 0;
-
-        for (var t in dayTxns) {
-          if (t.type == TransactionType.buy) dayBuy += t.totalAmount;
-          if (t.type == TransactionType.sell) daySell += t.totalAmount;
-        }
-
-        double dayExpense = dayExpenses.fold(0.0, (sum, e) => sum + e.amount);
-
-        _buyData[dayStart] = dayBuy;
-        _sellData[dayStart] = daySell;
-        _expenseData[dayStart] = dayExpense;
+      for (final e in allExpenses) {
+        add(_expenseData, e.date, e.amount);
       }
     } catch (e) {
-      debugPrint('Error loading report data: $e');
+      if (!mounted || request != _request) return;
+      // Old figures under a new date would be wrong
+      _transactions = [];
+      _expenses = [];
+      _buyData = {};
+      _sellData = {};
+      _expenseData = {};
+      _totalBuy = _totalSell = _totalExpenses = _profit = 0;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(failureOf(e).message),
+        backgroundColor: AppColors.error,
+      ));
     } finally {
-      if (mounted) {
+      if (mounted && request == _request) {
         setState(() => _isLoading = false);
       }
     }
@@ -220,8 +192,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
     return LoadingOverlay(
       isLoading: _isLoading,
       child: AppPageScaffold(
-        title: 'Daily Report',
-        subtitle: 'දෛනික වාර්තාව',
+        title: SiStrings.dailyReportTitle,
         onRefresh: _loadData,
         actions: [
           IconButton(
@@ -1022,11 +993,18 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
           bytes: pdfBytes,
           filename: 'Report_${DateFormat('yyyy-MM-dd').format(start)}.pdf');
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Error exporting PDF: $e')));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  /// Text for one CSV cell. A leading = + - @ would run as a formula in Excel.
+  String _cell(String? value) {
+    final text = (value ?? '').replaceAll('"', '""');
+    return '"${text.startsWith(RegExp(r'[=+\-@]')) ? "'" : ''}$text"';
   }
 
   Future<void> _exportExcel() async {
@@ -1052,7 +1030,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
       buffer.writeln('Type,Customer,Date,Amount');
       for (var t in _transactions) {
         buffer.writeln(
-            '${t.isBuyTransaction ? "Buy" : "Sell"},"${t.customerName}",${DateFormat('yyyy-MM-dd HH:mm').format(t.transactionDate)},${t.totalAmount}');
+            '${t.isBuyTransaction ? "Buy" : "Sell"},${_cell(t.customerName)},${DateFormat('yyyy-MM-dd HH:mm').format(t.transactionDate)},${t.totalAmount}');
       }
 
       buffer.writeln();
@@ -1060,14 +1038,15 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
       buffer.writeln('Category,Notes,Date,Amount');
       for (var e in _expenses) {
         buffer.writeln(
-            '"${e.category.name}","${e.notes?.replaceAll('"', '""') ?? ""}",${DateFormat('yyyy-MM-dd HH:mm').format(e.date)},${e.amount}');
+            '${_cell(e.category.name)},${_cell(e.notes)},${DateFormat('yyyy-MM-dd HH:mm').format(e.date)},${e.amount}');
       }
 
-      final bytes = utf8.encode(buffer.toString());
+      final bytes = utf8.encode('\uFEFF$buffer');
       await Printing.sharePdf(
           bytes: bytes,
           filename: 'Report_${DateFormat('yyyy-MM-dd').format(start)}.csv');
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Error exporting Excel: $e')));
     } finally {
@@ -1108,6 +1087,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
           onLayout: (format) async => pdfBytes,
           name: 'Report_${DateFormat('yyyy-MM-dd').format(start)}');
     } catch (e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('Error printing report: $e')));
     } finally {

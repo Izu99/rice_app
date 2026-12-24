@@ -1,130 +1,31 @@
-const rateLimit = require('express-rate-limit') 
-const { RATE_LIMITS } = require('../config/constants')
+const { rateLimit } = require('express-rate-limit')
+const { normalizePhone } = require('../utils/phone')
 
-/**
- * General API rate limiter
- * Applied to most API endpoints
- */
-const generalLimiter = rateLimit({
-  windowMs: RATE_LIMITS.GENERAL.windowMs, // 15 minutes
-  max: RATE_LIMITS.GENERAL.max, // limit each IP to X requests per windowMs
-  message: {
-    success: false,
-    message: 'Too many requests from this IP, please try again later.',
-    retryAfter: Math.ceil(RATE_LIMITS.GENERAL.windowMs / 1000)
-  },
-  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
-  // Skip rate limiting for super admin users
-  skip: (req, res) => {
-    return req.user && req.user.role === 'admin'
-  },
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: 'Too many requests from this IP, please try again later.',
-      retryAfter: Math.ceil(RATE_LIMITS.GENERAL.windowMs / 1000)
-    })
-  }
-})
-
-/**
- * Authentication rate limiter
- * Stricter limits for auth endpoints to prevent brute force attacks
- */
-const authLimiter = rateLimit({
-  windowMs: RATE_LIMITS.AUTH.windowMs, // 15 minutes
-  max: RATE_LIMITS.AUTH.max, // limit each IP to fewer requests per windowMs
-  message: {
-    success: false,
-    message: 'Too many authentication attempts, please try again later.',
-    retryAfter: Math.ceil(RATE_LIMITS.AUTH.windowMs / 1000)
-  },
+const limiter = (minutes, max, message, extra = {}) => rateLimit({
+  windowMs: minutes * 60 * 1000,
+  limit: max,
   standardHeaders: true,
   legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: 'Too many authentication attempts, please try again later.',
-      retryAfter: Math.ceil(RATE_LIMITS.AUTH.windowMs / 1000)
-    })
-  }
+  handler: (req, res) => res.status(429).json({ success: false, message }),
+  ...extra
 })
 
-/**
- * File upload rate limiter
- * Limits file uploads to prevent abuse
- */
-const uploadLimiter = rateLimit({
-  windowMs: RATE_LIMITS.UPLOAD.windowMs, // 1 hour
-  max: RATE_LIMITS.UPLOAD.max, // limit each IP to fewer uploads per windowMs
-  message: {
-    success: false,
-    message: 'Too many file uploads, please try again later.',
-    retryAfter: Math.ceil(RATE_LIMITS.UPLOAD.windowMs / 1000)
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: 'Too many file uploads, please try again later.',
-      retryAfter: Math.ceil(RATE_LIMITS.UPLOAD.windowMs / 1000)
-    })
+// A mill with several phones shares one internet address, so this is generous.
+const generalLimiter = limiter(15, 3000, 'Too many requests. Please try again in a few minutes.')
+
+// Password guessing: per address, and per account whatever the address.
+const loginAddressLimiter = limiter(15, 60, 'Too many login attempts. Please wait 15 minutes.', {
+  skipSuccessfulRequests: true
+})
+// The address is part of the key, so a stranger can't lock somebody out.
+const loginAccountLimiter = limiter(15, 10, 'Too many wrong passwords. Please wait 15 minutes.', {
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => {
+    const { email, phone } = req.body
+    const account = req.user?.id || email || normalizePhone(phone) || 'none'
+    return `${req.ip}|${String(account).toLowerCase().slice(0, 100)}`
   }
 })
+const registerLimiter = limiter(60, 10, 'Too many registrations. Please try again later.')
 
-/**
- * Strict rate limiter for critical operations
- * Very low limits for sensitive operations
- */
-const strictLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 3, // Only 3 requests per 15 minutes
-  message: {
-    success: false,
-    message: 'Too many sensitive operations, please try again later.',
-    retryAfter: 15 * 60
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-  handler: (req, res) => {
-    res.status(429).json({
-      success: false,
-      message: 'Too many sensitive operations, please try again later.',
-      retryAfter: 15 * 60
-    })
-  }
-})
-
-/**
- * Create custom rate limiter with specific settings
- * @param {Object} options - Rate limit options
- * @returns {Function} Rate limiter middleware
- */
-const createCustomLimiter = (options) => {
-  const defaultOptions = {
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100, // limit each IP to 100 requests per windowMs
-    message: {
-      success: false,
-      message: 'Too many requests, please try again later.',
-      retryAfter: Math.ceil((options.windowMs || 15 * 60 * 1000) / 1000)
-    },
-    standardHeaders: true,
-    legacyHeaders: false,
-    skip: (req, res) => {
-      return req.user && req.user.role === 'admin'
-    }
-  }
-
-  return rateLimit({ ...defaultOptions, ...options })
-}
-
-module.exports = {
-  generalLimiter,
-  authLimiter,
-  uploadLimiter,
-  strictLimiter,
-  createCustomLimiter
-}
+module.exports = { generalLimiter, loginAddressLimiter, loginAccountLimiter, registerLimiter }

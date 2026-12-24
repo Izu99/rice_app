@@ -1,10 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 // Core
 import '../core/theme/app_colors.dart';
-import '../core/shared_widgets/app_page_scaffold.dart';
-import '../core/shared_widgets/h_app_bar.dart';
 
 // Features - Auth
 import '../features/auth/presentation/screens/splash_screen.dart';
@@ -87,7 +86,7 @@ class AppRouter {
   late final GoRouter router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: RouteNames.splash,
-    debugLogDiagnostics: true,
+    debugLogDiagnostics: kDebugMode,
     observers: [routeObserver],
 
     // Global redirect for authentication
@@ -194,13 +193,6 @@ class AppRouter {
                 ],
               ),
 
-              // ==================== Settings Route ====================
-              GoRoute(
-                path: RouteNames.settings,
-                name: 'settings',
-                builder: (context, state) => const SettingsScreen(),
-              ),
-
               // ==================== Buy Routes ====================
               GoRoute(
                 path: RouteNames.buy,
@@ -225,7 +217,8 @@ class AppRouter {
               GoRoute(
                 path: RouteNames.sell,
                 name: 'sell',
-                builder: (context, state) => const SellCustomerSelectionScreen(),
+                builder: (context, state) =>
+                    const SellCustomerSelectionScreen(),
                 routes: [
                   GoRoute(
                     path: 'process',
@@ -252,22 +245,6 @@ class AppRouter {
                 builder: (context, state) => const StockScreen(),
                 routes: [
                   GoRoute(
-                    path: 'detail/:id',
-                    name: 'stockDetail',
-                    builder: (context, state) {
-                      final id = state.pathParameters['id']!;
-                      return StockDetailScreen(stockId: id);
-                    },
-                  ),
-                  GoRoute(
-                    path: 'edit/:id',
-                    name: 'stockEdit',
-                    builder: (context, state) {
-                      final id = state.pathParameters['id']!;
-                      return StockEditScreen(stockId: id);
-                    },
-                  ),
-                  GoRoute(
                     path: 'milling',
                     name: 'milling',
                     builder: (context, state) => const MillingScreen(),
@@ -288,7 +265,8 @@ class AppRouter {
                   GoRoute(
                     path: 'daily',
                     name: 'dailyReport',
-                    builder: (context, state) => const DailyReportScreen(),
+                    builder: (context, state) => DailyReportScreen(
+                        initialRange: state.extra as DateTimeRange?),
                   ),
                   GoRoute(
                     path: 'stock',
@@ -336,17 +314,6 @@ class AppRouter {
         ],
       ),
 
-      // Sell Receipt (Full Screen)
-      GoRoute(
-        path: '${RouteNames.sellReceipt}/:id',
-        name: 'sellReceipt',
-        parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) {
-          final id = state.pathParameters['id']!;
-          return SellReceiptScreen(transactionId: id);
-        },
-      ),
-
       // ==================== Admin Routes ====================
       GoRoute(
         path: RouteNames.adminDashboard,
@@ -364,14 +331,6 @@ class AppRouter {
             path: 'add',
             name: 'adminCompanyAdd',
             builder: (context, state) => const AddCompanyScreen(),
-          ),
-          GoRoute(
-            path: ':id',
-            name: 'adminCompanyDetail',
-            builder: (context, state) {
-              final id = state.pathParameters['id']!;
-              return CompanyDetailScreen(companyId: id);
-            },
           ),
           GoRoute(
             path: 'edit/:id',
@@ -462,8 +421,8 @@ class ErrorScreen extends StatelessWidget {
               const Text('Oops! Something went wrong',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              Text(error?.toString() ?? 'Page not found',
-                  style: const TextStyle(color: Colors.grey)),
+              const Text('Page not found',
+                  style: TextStyle(color: Colors.grey)),
               const SizedBox(height: 24),
               ElevatedButton(
                   onPressed: () => context.go(RouteNames.home),
@@ -471,215 +430,6 @@ class ErrorScreen extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class StockDetailScreen extends StatelessWidget {
-  final String stockId;
-  const StockDetailScreen({super.key, required this.stockId});
-  @override
-  Widget build(BuildContext context) =>
-      Scaffold(appBar: AppBar(title: Text('Stock Detail: $stockId')));
-}
-
-class StockEditScreen extends StatelessWidget {
-  final String stockId;
-  const StockEditScreen({super.key, required this.stockId});
-  @override
-  Widget build(BuildContext context) =>
-      Scaffold(appBar: AppBar(title: Text('Edit Stock: $stockId')));
-}
-
-class BuyReceiptScreen extends StatelessWidget {
-  final String transactionId;
-  const BuyReceiptScreen({super.key, required this.transactionId});
-  @override
-  Widget build(BuildContext context) =>
-      Scaffold(appBar: AppBar(title: const Text('Buy Receipt')));
-}
-
-class SellReceiptScreen extends StatelessWidget {
-  final String transactionId;
-  const SellReceiptScreen({super.key, required this.transactionId});
-  @override
-  Widget build(BuildContext context) =>
-      Scaffold(appBar: AppBar(title: const Text('Sell Receipt')));
-}
-
-class CompanyDetailScreen extends StatelessWidget {
-  final String companyId;
-  const CompanyDetailScreen({super.key, required this.companyId});
-  @override
-  Widget build(BuildContext context) =>
-      Scaffold(appBar: AppBar(title: const Text('Company Detail')));
-}
-
-class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return AppPageScaffold(
-      title: 'Maintenance Settings',
-      subtitle: 'Fix data issues or check backend connectivity',
-      actions: [
-        IconButton(
-          onPressed: () => _showBackendAction(context),
-          icon: const Icon(Icons.cloud_outlined),
-          tooltip: 'Backend',
-        ),
-      ],
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const HSectionChip('Database Management'),
-          const SizedBox(height: 16),
-          const Text(
-            'Use these tools if you are experiencing data errors or sync issues.',
-            style: TextStyle(
-              color: Color(0xFF6B7280),
-              fontSize: 13,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 20),
-          HCard(
-            onTap: () => _showResetConfirmation(context),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: AppColors.error.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.delete_forever, color: AppColors.error),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Reset Local Database',
-                        style: TextStyle(
-                          color: Color(0xFF991B1B),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Delete local customers and transactions. Unsynced data will be lost.',
-                        style: TextStyle(
-                          color: Color(0xFF6B7280),
-                          fontSize: 12,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: Color(0xFFB0B7C3)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          HCard(
-            onTap: () {},
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.settings_backup_restore_outlined,
-                      color: AppColors.primary),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: const [
-                      Text(
-                        'Backend Sync',
-                        style: TextStyle(
-                          color: Color(0xFF1F2937),
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Trigger a backend connection check and sync health status.',
-                        style: TextStyle(
-                          color: Color(0xFF6B7280),
-                          fontSize: 12,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: Color(0xFFB0B7C3)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showBackendAction(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Backend action opened'),
-      ),
-    );
-  }
-
-  void _showResetConfirmation(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Are you absolutely sure?'),
-        content: const Text(
-          'This action will wipe your local data and restart the app. Only use this to fix corrupt data.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              Navigator.pop(dialogContext);
-
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'All local data related to SharedPreferences cleared. Please close and restart the app if issues persist.',
-                    ),
-                    backgroundColor: AppColors.success,
-                  ),
-                );
-                context.go(RouteNames.splash);
-              }
-            },
-            child: const Text('RESET NOW'),
-          ),
-        ],
       ),
     );
   }

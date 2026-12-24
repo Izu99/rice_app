@@ -2,18 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/shared_widgets/h_app_bar.dart';
 import '../../../../core/shared_widgets/app_page_scaffold.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/constants/si_strings.dart';
 import '../../../../core/shared_widgets/custom_button.dart';
-import '../../../../core/shared_widgets/confirmation_dialog.dart';
 import '../../../../core/shared_widgets/loading_overlay.dart';
-import '../../../../core/utils/logger_utils.dart';
 import '../../../../data/models/stock_item_model.dart';
 import '../cubit/milling_cubit.dart';
+import '../../../../routes/route_names.dart';
 import '../cubit/milling_state.dart';
+import '../cubit/stock_cubit.dart';
 import '../widgets/milling_calculator.dart';
 import '../widgets/milling_confirmation_dialog.dart';
 
@@ -29,6 +28,7 @@ class _MillingScreenState extends State<MillingScreen>
   final _inputWeightController = TextEditingController();
   final _inputBagsController = TextEditingController();
   final _outputRiceController = TextEditingController();
+  final _brokenRiceController = TextEditingController();
 
   @override
   void initState() {
@@ -43,6 +43,7 @@ class _MillingScreenState extends State<MillingScreen>
     _inputWeightController.dispose();
     _inputBagsController.dispose();
     _outputRiceController.dispose();
+    _brokenRiceController.dispose();
     super.dispose();
   }
 
@@ -62,7 +63,7 @@ class _MillingScreenState extends State<MillingScreen>
       onRefresh: () => context.read<MillingCubit>().loadAvailablePaddy(),
       actions: [
         IconButton(
-          icon: const Icon(Icons.refresh),
+          icon: const Icon(Icons.delete_sweep_rounded),
           onPressed: () {
             context.read<MillingCubit>().resetMilling();
             _clearControllers();
@@ -71,129 +72,92 @@ class _MillingScreenState extends State<MillingScreen>
         ),
       ],
       body: BlocConsumer<MillingCubit, MillingState>(
+        listenWhen: (previous, current) => previous.status != current.status,
         listener: (context, state) {
-          try {
-            if (state.status == MillingStatus.success) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('✅ වී කෙටීම සාර්ථකව අවසන් කරන ලදී!'),
-                  backgroundColor: AppColors.success,
-                  behavior: SnackBarBehavior.fixed,
-                  duration: Duration(seconds: 3),
-                ),
-              );
-              // Reset form after showing message and navigate
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                context.read<MillingCubit>().resetMilling();
-                _clearControllers();
-                context.push(
-                    '/stock'); // Automatically navigate to stock after success
-              });
-            } else if (state.status == MillingStatus.error &&
-                state.errorMessage != null) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(state.errorMessage!),
-                  backgroundColor: AppColors.error,
-                  duration: const Duration(seconds: 4),
-                ),
-              );
-              context.read<MillingCubit>().clearError();
-            } else if (state.status == MillingStatus.processing) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('⚙️ සැකසෙමින් පවතී...'),
-                  backgroundColor: AppColors.primary,
-                  behavior: SnackBarBehavior.fixed,
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            }
-          } catch (e, stack) {
-            Log.e('Listener error: $e', tag: 'MILLING_SCREEN', error: stack);
+          if (state.status == MillingStatus.success) {
+            _clearControllers();
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('අනපේක්ෂිත දෝෂයක් සිදු විය'),
+                content: Text('වී කෙටීම සාර්ථකව අවසන් කරන ලදී!'),
+                backgroundColor: AppColors.success,
+              ),
+            );
+            context.read<StockCubit>().loadStock();
+            context.go(RouteNames.stock);
+          } else if (state.status == MillingStatus.error &&
+              state.errorMessage != null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.errorMessage!),
                 backgroundColor: AppColors.error,
               ),
             );
+            context.read<MillingCubit>().clearError();
           }
         },
         builder: (context, state) {
-          try {
-            return LoadingOverlay(
-              isLoading: state.status == MillingStatus.processing,
-              message: 'සැකසෙමින් පවතී...',
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(AppDimensions.paddingM),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Batch Info Card
-                    _buildBatchInfoCard(state),
-                    const SizedBox(height: AppDimensions.paddingM),
+          return LoadingOverlay(
+            isLoading: state.status == MillingStatus.processing,
+            message: 'සැකසෙමින් පවතී...',
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppDimensions.paddingM),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Batch Info Card
+                  _buildBatchInfoCard(),
+                  const SizedBox(height: AppDimensions.paddingM),
 
-                    // Select Paddy Section
-                    _buildSectionTitle('1. වී වර්ගය තෝරන්න'), // Select Paddy
+                  // Select Paddy Section
+                  _buildSectionTitle('1. වී වර්ගය තෝරන්න'), // Select Paddy
+                  const SizedBox(height: AppDimensions.paddingS),
+                  _buildPaddySelector(state),
+                  const SizedBox(height: AppDimensions.paddingL),
+
+                  // Input Section
+                  if (state.selectedPaddy != null) ...[
+                    _buildSectionTitle(
+                        '2. ප්‍රමාණය ඇතුළත් කරන්න'), // Input Quantity
                     const SizedBox(height: AppDimensions.paddingS),
-                    _buildPaddySelector(state),
+                    _buildInputSection(state),
                     const SizedBox(height: AppDimensions.paddingL),
 
-                    // Input Section
-                    if (state.selectedPaddy != null) ...[
-                      _buildSectionTitle(
-                          '2. ප්‍රමාණය ඇතුළත් කරන්න'), // Input Quantity
-                      const SizedBox(height: AppDimensions.paddingS),
-                      _buildInputSection(state),
-                      const SizedBox(height: AppDimensions.paddingL),
-
-                      // Milling Calculator
-                      _buildSectionTitle(
-                          '3. ප්‍රතිදානය (සහල්)'), // Milling Output
-                      const SizedBox(height: AppDimensions.paddingS),
-                      MillingCalculator(
-                        inputPaddyKg: state.inputPaddyKg,
-                        millingPercentage: state.millingPercentage,
-                        expectedRiceKg: state.expectedRiceKg,
-                        expectedBrokenRiceKg: state.expectedBrokenRiceKg,
-                        expectedHuskKg: state.expectedHuskKg,
-                        expectedWastageKg: state.expectedWastageKg,
-                        onMillingPercentageChanged: (value) {
-                          context
-                              .read<MillingCubit>()
-                              .updateMillingPercentage(value);
-                        },
-                        onActualOutputChanged: (riceKg) {
-                          context
-                              .read<MillingCubit>()
-                              .updateActualOutput(riceKg: riceKg);
-                        },
-                      ),
-                      const SizedBox(height: AppDimensions.paddingXL),
-
-                      // Process Button
-                      _buildProcessButton(state),
-                    ],
-
+                    // Milling Calculator
+                    _buildSectionTitle(
+                        '3. ප්‍රතිදානය (සහල්)'), // Milling Output
+                    const SizedBox(height: AppDimensions.paddingS),
+                    MillingCalculator(
+                      inputPaddyKg: state.inputPaddyKg,
+                      millingPercentage: state.millingPercentage,
+                      expectedRiceKg: state.expectedRiceKg,
+                      expectedBrokenRiceKg: state.expectedBrokenRiceKg,
+                      expectedHuskKg: state.expectedHuskKg,
+                      expectedWastageKg: state.expectedWastageKg,
+                      onMillingPercentageChanged: (value) {
+                        context
+                            .read<MillingCubit>()
+                            .updateMillingPercentage(value);
+                      },
+                    ),
+                    const SizedBox(height: AppDimensions.paddingM),
+                    _buildWeighedOutput(state),
                     const SizedBox(height: AppDimensions.paddingXL),
+
+                    // Process Button
+                    _buildProcessButton(state),
                   ],
-                ),
+
+                  const SizedBox(height: AppDimensions.paddingXL),
+                ],
               ),
-            );
-          } catch (e, stack) {
-            Log.e('Render error: $e', tag: 'MILLING_SCREEN', error: stack);
-            return Scaffold(
-              body: Center(
-                child: Text('Rendering Error: $e'),
-              ),
-            );
-          }
+            ),
+          );
         },
       ),
     );
   }
 
-  Widget _buildBatchInfoCard(MillingState state) {
+  Widget _buildBatchInfoCard() {
     return Container(
       padding: const EdgeInsets.all(AppDimensions.paddingM),
       decoration: BoxDecoration(
@@ -217,7 +181,7 @@ class _MillingScreenState extends State<MillingScreen>
                   ),
                 ),
                 Text(
-                  state.batchNumber ?? 'සාදමින් පවතී...',
+                  SiStrings.givenWhenSaved,
                   style: AppTextStyles.bodyLarge.copyWith(
                     fontWeight: FontWeight.bold,
                     color: AppColors.primary,
@@ -237,7 +201,7 @@ class _MillingScreenState extends State<MillingScreen>
                 ),
               ),
               Text(
-                _formatDate(state.millingDate ?? DateTime.now()),
+                _formatDate(DateTime.now()),
                 style: AppTextStyles.bodyMedium.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -309,7 +273,10 @@ class _MillingScreenState extends State<MillingScreen>
 
   Widget _buildPaddyTile(StockItemModel paddy, bool isSelected) {
     return InkWell(
-      onTap: () => context.read<MillingCubit>().selectPaddy(paddy),
+      onTap: () {
+        _clearControllers();
+        context.read<MillingCubit>().selectPaddy(paddy);
+      },
       child: Container(
         padding: const EdgeInsets.all(AppDimensions.paddingM),
         decoration: BoxDecoration(
@@ -412,7 +379,8 @@ class _MillingScreenState extends State<MillingScreen>
               Expanded(
                 child: TextField(
                   controller: _inputWeightController,
-                  keyboardType: TextInputType.number,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
                     labelText: 'බර (kg)', // Weight (kg)
                     border: OutlineInputBorder(
@@ -420,10 +388,15 @@ class _MillingScreenState extends State<MillingScreen>
                           BorderRadius.circular(AppDimensions.radiusM),
                     ),
                     suffixText: 'kg',
+                    errorText: state.isOverStock
+                        ? SiStrings.onlyInStock(
+                            state.selectedPaddy!.totalWeightKg)
+                        : null,
+                    errorMaxLines: 3,
                   ),
                   onChanged: (value) {
                     final weight = double.tryParse(value) ?? 0;
-                    context.read<MillingCubit>().updateInputWeight(weight);
+                    _setWeight(weight);
                   },
                 ),
               ),
@@ -458,13 +431,61 @@ class _MillingScreenState extends State<MillingScreen>
                 label: Text('$kg kg'),
                 onPressed: () {
                   _inputWeightController.text = kg.toString();
-                  context.read<MillingCubit>().updateInputWeight(kg.toDouble());
+                  _setWeight(kg.toDouble());
                 },
               );
             }).toList(),
           ),
         ],
       ),
+    );
+  }
+
+  void _setWeight(double kg) {
+    final cubit = context.read<MillingCubit>()..updateInputWeight(kg);
+    final bags = cubit.state.inputPaddyBags;
+    _inputBagsController.text = bags > 0 ? '$bags' : '';
+  }
+
+  /// What the scale showed. Empty rice weight means the expected weight.
+  Widget _buildWeighedOutput(MillingState state) {
+    Widget field(TextEditingController controller, String label, String? hint,
+            void Function(double) onChanged,
+            {String? error}) =>
+        Expanded(
+          child: TextField(
+            controller: controller,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: label,
+              hintText: hint,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              suffixText: 'kg',
+              errorText: error,
+              errorMaxLines: 3,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppDimensions.radiusM),
+              ),
+            ),
+            onChanged: (value) => onChanged(double.tryParse(value) ?? 0),
+          ),
+        );
+
+    final cubit = context.read<MillingCubit>();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        field(
+          _outputRiceController,
+          SiStrings.weighedRice,
+          state.expectedRiceKg.toStringAsFixed(1),
+          (kg) => cubit.updateActualOutput(riceKg: kg),
+          error: state.isOutputTooMuch ? SiStrings.outputTooMuch : null,
+        ),
+        const SizedBox(width: AppDimensions.paddingM),
+        field(_brokenRiceController, SiStrings.weighedBrokenRice, '0',
+            (kg) => cubit.updateActualOutput(brokenRiceKg: kg)),
+      ],
     );
   }
 
@@ -524,6 +545,7 @@ class _MillingScreenState extends State<MillingScreen>
     _inputWeightController.clear();
     _inputBagsController.clear();
     _outputRiceController.clear();
+    _brokenRiceController.clear();
   }
 
   String _formatDate(DateTime date) {

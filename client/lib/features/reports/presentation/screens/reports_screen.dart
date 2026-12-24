@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import '../../../../core/utils/number_formatter.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -11,12 +10,11 @@ import '../../../../core/constants/si_strings.dart';
 import '../../../profile/presentation/cubit/profile_cubit.dart';
 import '../../../../core/shared_widgets/loading_overlay.dart';
 import '../../../../core/shared_widgets/h_app_bar.dart';
-import '../../../../domain/repositories/transaction_repository.dart';
+import '../../../../domain/repositories/report_repository.dart';
 import '../../../../injection_container.dart';
 import '../cubit/reports_cubit.dart';
 import '../cubit/reports_state.dart';
 import '../widgets/report_card.dart';
-import '../widgets/export_button.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -30,15 +28,14 @@ class _ReportsScreenState extends State<ReportsScreen>
   DateTime? _startDate;
   DateTime? _endDate;
   bool _isLoadingRange = false;
-  double _rangeTotal = 0;
-  int _rangeTransactions = 0;
+  Map<String, dynamic> _range = const {};
+  String? _rangeError;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     context.read<ReportsCubit>().loadDashboardSummary();
-    context.read<ReportsCubit>().loadDailyReport();
   }
 
   @override
@@ -51,7 +48,6 @@ class _ReportsScreenState extends State<ReportsScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       context.read<ReportsCubit>().loadDashboardSummary();
-      context.read<ReportsCubit>().loadDailyReport();
     }
   }
 
@@ -115,10 +111,17 @@ class _ReportsScreenState extends State<ReportsScreen>
               ),
             ),
             bottomNavigationBar: _startDate != null && _endDate != null
-                ? ExportButton(
-                    onExportPdf: _exportPdf,
-                    onExportExcel: _exportExcel,
-                    onPrint: _printReport,
+                ? SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: FilledButton.icon(
+                        onPressed: () => context.push('/reports/daily',
+                            extra: DateTimeRange(
+                                start: _startDate!, end: _endDate!)),
+                        icon: const Icon(Icons.description_rounded),
+                        label: Text(SiStrings.fullReport),
+                      ),
+                    ),
                   )
                 : null,
           ),
@@ -219,14 +222,26 @@ class _ReportsScreenState extends State<ReportsScreen>
             style: AppTextStyles.titleMedium.copyWith(color: AppColors.white),
           ),
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildRangeStat(SiStrings.totalCount, '$_rangeTransactions'),
-              _buildRangeStat(SiStrings.totalAmount,
-                  'Rs. ${NumberFormatter.formatInteger(_rangeTotal.toDouble())}'),
-            ],
-          ),
+          if (_rangeError != null)
+            Text(_rangeError!,
+                style:
+                    AppTextStyles.bodyMedium.copyWith(color: AppColors.white))
+          else
+            Wrap(
+              alignment: WrapAlignment.spaceAround,
+              spacing: 20,
+              runSpacing: 12,
+              children: [
+                _buildRangeStat(SiStrings.totalCount,
+                    '${((_range['buyCount'] ?? 0) + (_range['sellCount'] ?? 0))}'),
+                _buildRangeStat(
+                    SiStrings.sell, 'Rs. ${_format(_range['sellAmount'])}'),
+                _buildRangeStat(
+                    SiStrings.buy, 'Rs. ${_format(_range['buyAmount'])}'),
+                _buildRangeStat(
+                    SiStrings.profit, 'Rs. ${_format(_range['profit'])}'),
+              ],
+            ),
         ],
       ),
     );
@@ -282,88 +297,17 @@ class _ReportsScreenState extends State<ReportsScreen>
     if (_startDate == null || _endDate == null) return;
 
     setState(() => _isLoadingRange = true);
-
-    try {
-      final txnRepo = sl<TransactionRepository>();
-      final result = await txnRepo.getAllTransactions();
-
-      result.fold(
-        (failure) {
-          setState(() => _isLoadingRange = false);
-        },
-        (transactions) {
-          final filtered = transactions.where((txn) {
-            final txnDate = txn.transactionDate;
-            return txnDate.isAfter(_startDate!) &&
-                txnDate.isBefore(_endDate!.add(const Duration(days: 1)));
-          }).toList();
-
-          double total = 0;
-          for (var txn in filtered) {
-            total += txn.totalAmount;
-          }
-
-          setState(() {
-            _rangeTransactions = filtered.length;
-            _rangeTotal = total;
-            _isLoadingRange = false;
-          });
-        },
-      );
-    } catch (e) {
-      setState(() => _isLoadingRange = false);
-    }
-  }
-
-  void _printReport() {
-    if (_startDate == null || _endDate == null) return;
-
-    final startStr =
-        '${_startDate!.year}-${_startDate!.month.toString().padLeft(2, '0')}-${_startDate!.day.toString().padLeft(2, '0')}';
-    final endStr =
-        '${_endDate!.year}-${_endDate!.month.toString().padLeft(2, '0')}-${_endDate!.day.toString().padLeft(2, '0')}';
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-            '${SiStrings.printingReport}: ${SiStrings.fromDateToDate} $startStr ${SiStrings.toDate} $endStr'),
-        duration: const Duration(seconds: 2),
-      ),
+    final (start, end) = (_startDate!, _endDate!);
+    final result = await sl<ReportRepository>().getStatistics(
+      startDate: start,
+      endDate: DateTime(end.year, end.month, end.day, 23, 59, 59, 999),
     );
-  }
-
-  void _exportPdf() {
-    if (_startDate == null || _endDate == null) return;
-
-    final startStr =
-        '${_startDate!.year}-${_startDate!.month.toString().padLeft(2, '0')}-${_startDate!.day.toString().padLeft(2, '0')}';
-    final endStr =
-        '${_endDate!.year}-${_endDate!.month.toString().padLeft(2, '0')}-${_endDate!.day.toString().padLeft(2, '0')}';
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-            '${SiStrings.downloadingPdf}: ${SiStrings.fromDateToDate} $startStr ${SiStrings.toDate} $endStr'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
-  void _exportExcel() {
-    if (_startDate == null || _endDate == null) return;
-
-    final startStr =
-        '${_startDate!.year}-${_startDate!.month.toString().padLeft(2, '0')}-${_startDate!.day.toString().padLeft(2, '0')}';
-    final endStr =
-        '${_endDate!.year}-${_endDate!.month.toString().padLeft(2, '0')}-${_endDate!.day.toString().padLeft(2, '0')}';
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-            '${SiStrings.downloadingExcel}: ${SiStrings.fromDateToDate} $startStr ${SiStrings.toDate} $endStr'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+    if (!mounted) return;
+    setState(() {
+      _isLoadingRange = false;
+      _rangeError = result.fold((failure) => failure.message, (_) => null);
+      _range = result.getOrElse(() => const {});
+    });
   }
 
   Widget _buildQuickStats(ReportsState state) {
@@ -387,14 +331,17 @@ class _ReportsScreenState extends State<ReportsScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildStatItem(SiStrings.sell,
-                  'Rs. ${_format(today['sellAmount'] ?? 0)}', Icons.trending_up),
+              _buildStatItem(
+                  SiStrings.sell,
+                  'Rs. ${_format(today['sellAmount'] ?? 0)}',
+                  Icons.trending_up),
               _buildStatItem(
                   SiStrings.buy,
                   'Rs. ${_format(today['buyAmount'] ?? 0)}',
                   Icons.trending_down),
-              _buildStatItem(SiStrings.profit,
-                  'Rs. ${_format(today['netAmount'] ?? 0)}',
+              _buildStatItem(
+                  SiStrings.profit,
+                  'Rs. ${_format(today['profit'] ?? 0)}',
                   Icons.account_balance_wallet),
             ],
           ),

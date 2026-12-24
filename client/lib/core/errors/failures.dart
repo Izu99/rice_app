@@ -1,5 +1,7 @@
 import 'package:equatable/equatable.dart';
 
+import 'exceptions.dart';
+
 /// Base Failure class - used with Either pattern (dartz)
 /// Left side of Either represents failure
 abstract class Failure extends Equatable {
@@ -633,4 +635,20 @@ class UnknownFailure extends Failure {
       stackTrace: stackTrace,
     );
   }
+}
+
+/// What to tell the user about anything that was thrown
+Failure failureOf(Object error) {
+  if (error is Failure) return error;
+  if (error is NetworkException) return NetworkFailure(message: error.message);
+  if (error is AuthException) {
+    return AuthFailure(message: error.message, code: error.statusCode);
+  }
+  if (error is ValidationException) {
+    return ValidationFailure(message: error.message, fieldErrors: error.errors);
+  }
+  if (error is AppException) {
+    return ServerFailure(message: error.message, code: error.statusCode);
+  }
+  return UnknownFailure(originalError: error);
 }

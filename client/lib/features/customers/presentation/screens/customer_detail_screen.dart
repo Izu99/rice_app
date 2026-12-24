@@ -70,13 +70,6 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
           previous.detailStatus != current.detailStatus,
       listener: (context, state) {
         if (state.formStatus == CustomerFormStatus.success) {
-          if (state.formSuccessMessage?.contains('deleted') == true) {
-            if (GoRouter.of(context).canPop()) {
-              context.pop();
-            } else {
-              context.go(RouteNames.customers);
-            }
-          }
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(state.formSuccessMessage ?? 'සාර්ථකයි'),
@@ -138,13 +131,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
         }
 
         final customer = state.selectedCustomer!;
-        // customer.balance is a lifetime goods-value snapshot (totalSell -
-        // totalBuy) that the server never adjusts when a payment is made, so
-        // it goes stale the moment a transaction is paid off. Derive the
-        // balance shown here from the actually-outstanding transaction dues
-        // instead, so it reaches zero once everything is paid.
-        final outstandingBalance =
-            _computeOutstandingBalance(state.customerTransactions);
+        final outstandingBalance = state.selectedCustomer?.balance ?? 0;
 
         return LoadingOverlay(
           isLoading: state.formStatus == CustomerFormStatus.submitting,
@@ -670,7 +657,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Text(
-                          '✓ ගෙවා ඇත', // Paid
+                          'ගෙවා ඇත', // Paid
                           style: TextStyle(
                             color: AppColors.success,
                             fontSize: 11,
@@ -1134,9 +1121,14 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
     final formattedBalance =
         'Rs. ${balance.toStringAsFixed(2).replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',')}';
 
+    // Often only a part is paid, so the full amount is just the suggestion.
+    final amountController =
+        TextEditingController(text: balance.toStringAsFixed(2));
+
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         shape:
             RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         contentPadding: EdgeInsets.zero,
@@ -1219,13 +1211,17 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    isBuy
-                        ? 'ඔබ $formattedBalance ගෙවීම සිදු කිරීමට සූදානම්ද?'
-                        : 'ඔබ $formattedBalance ලැබීම් සිදු කිරීමට සූදානම්ද?',
-                    style: const TextStyle(
-                        color: Color(0xFF8E8E93), fontSize: 13),
-                    textAlign: TextAlign.center,
+                  TextField(
+                    controller: amountController,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                      labelText:
+                          isBuy ? SiStrings.payingNow : SiStrings.receivingNow,
+                      prefixText: 'Rs. ',
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
                   ),
                 ],
               ),
@@ -1253,10 +1249,21 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
               Expanded(
                 child: ElevatedButton(
                   onPressed: () {
+                    final amount =
+                        double.tryParse(amountController.text.trim()) ?? 0;
+                    if (amount <= 0 || amount > balance) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(SiStrings.checkAmount(balance)),
+                          backgroundColor: AppColors.error,
+                        ),
+                      );
+                      return;
+                    }
                     Navigator.pop(dialogContext);
                     context.read<CustomersCubit>().addPayment(
                           transactionId: transactionId,
-                          amount: balance,
+                          amount: amount,
                           method: PaymentMethod.cash,
                           notes: null,
                         );
@@ -1327,20 +1334,6 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
     return AppColors.textSecondary;
   }
 
-  /// Sum of unpaid amounts across the customer's transactions, signed so
-  /// negative means the mill owes the customer (buy) and positive means
-  /// the customer owes the mill (sell) — matches customer.balance's sign
-  /// convention but actually reaches zero once transactions are paid off.
-  double _computeOutstandingBalance(List<Map<String, dynamic>> transactions) {
-    double balance = 0;
-    for (final txn in transactions) {
-      final due = (txn['balance'] as num?)?.toDouble() ?? 0.0;
-      final isBuy = (txn['type']?.toString().toLowerCase() ?? 'buy') == 'buy';
-      balance += isBuy ? -due : due;
-    }
-    return balance;
-  }
-
   String _formatBalance(double balance) {
     final prefix = balance >= 0 ? '' : '-';
     return '${prefix}Rs. ${balance.abs().toStringAsFixed(2)}';
@@ -1389,8 +1382,14 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
       itemName: customer.name,
     );
 
-    if (confirmed && mounted) {
-      context.read<CustomersCubit>().deleteCustomer(customer.id);
+    if (!confirmed || !mounted) return;
+    final deleted =
+        await context.read<CustomersCubit>().deleteCustomer(customer.id);
+    if (!deleted || !mounted) return;
+    if (GoRouter.of(context).canPop()) {
+      context.pop();
+    } else {
+      context.go(RouteNames.customers);
     }
   }
 

@@ -34,7 +34,7 @@ abstract class AuthRemoteDataSource {
   Future<bool> logout();
 
   /// Refresh access token
-  Future<AuthResponse> refreshToken(String refreshToken);
+  Future<AuthResponse> refreshToken();
 
   /// Get current user profile
   Future<UserModel> getCurrentUser();
@@ -46,36 +46,11 @@ abstract class AuthRemoteDataSource {
     String? avatar,
   });
 
-  /// Change password
-  Future<bool> changePassword({
+  /// Change password; returns the new login token
+  Future<String> changePassword({
     required String currentPassword,
     required String newPassword,
   });
-
-  /// Request password reset OTP
-  Future<bool> requestPasswordReset(String phone);
-
-  /// Verify OTP
-  Future<bool> verifyOtp({
-    required String phone,
-    required String otp,
-  });
-
-  /// Reset password with OTP
-  Future<bool> resetPassword({
-    required String phone,
-    required String otp,
-    required String newPassword,
-  });
-
-  /// Verify phone number
-  Future<bool> verifyPhone({
-    required String phone,
-    required String otp,
-  });
-
-  /// Resend OTP
-  Future<bool> resendOtp(String phone);
 
   /// Update FCM token
   Future<bool> updateFcmToken(String fcmToken);
@@ -153,13 +128,11 @@ abstract class AuthRemoteDataSource {
 class AuthResponse {
   final UserModel user;
   final String accessToken;
-  final String refreshToken;
   final CompanyModel? company;
 
   AuthResponse({
     required this.user,
     required this.accessToken,
-    required this.refreshToken,
     this.company,
   });
 
@@ -167,7 +140,6 @@ class AuthResponse {
     return AuthResponse(
       user: UserModel.fromJson(json['user']),
       accessToken: json['access_token'] ?? json['token'],
-      refreshToken: json['refresh_token'] ?? '',
       company: json['company'] != null
           ? CompanyModel.fromJson(json['company'])
           : null,
@@ -254,7 +226,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on AuthException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(message: 'Login failed: ${e.toString()}');
@@ -289,7 +261,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on AuthException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(message: 'Google login failed: ${e.toString()}');
@@ -350,7 +322,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       rethrow;
     } on ValidationException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(message: 'Registration failed: ${e.toString()}');
@@ -378,12 +350,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<AuthResponse> refreshToken(String refreshToken) async {
+  Future<AuthResponse> refreshToken() async {
     try {
       final either = await apiService.post(
         ApiEndpoints.refreshToken,
-        data: {'refresh_token': refreshToken},
-        requiresAuth: false,
       );
 
       return either.fold(
@@ -410,7 +380,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on AuthException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(message: 'Token refresh failed: ${e.toString()}');
@@ -448,7 +418,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on AuthException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -477,7 +447,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         (failure) => throw _mapFailureToException(failure),
         (response) {
           if (response.success && response.data != null) {
-            return UserModel.fromJson(response.data);
+            return UserModel.fromJson(response.data['user']);
           }
 
           throw ServerException(
@@ -488,7 +458,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -497,7 +467,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   }
 
   @override
-  Future<bool> changePassword({
+  Future<String> changePassword({
     required String currentPassword,
     required String newPassword,
   }) async {
@@ -513,15 +483,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       return either.fold(
         (failure) => throw _mapFailureToException(failure),
         (response) {
-          if (response.success) {
-            return true;
-          }
-
-          if (response.statusCode == 400) {
-            throw AuthException(
-              message: 'Current password is incorrect',
-              code: 'WRONG_PASSWORD',
-            );
+          if (response.success && response.data != null) {
+            return response.data['token'] as String;
           }
 
           throw ServerException(
@@ -534,203 +497,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on AuthException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
           message: 'Failed to change password: ${e.toString()}');
-    }
-  }
-
-  @override
-  Future<bool> requestPasswordReset(String phone) async {
-    try {
-      final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
-
-      final either = await apiService.post(
-        ApiEndpoints.forgotPassword,
-        data: {'phone': cleanPhone},
-        requiresAuth: false,
-      );
-
-      return either.fold(
-        (failure) => throw _mapFailureToException(failure),
-        (response) {
-          if (response.success) {
-            return true;
-          }
-
-          if (response.statusCode == 404) {
-            throw AuthException(
-              message: 'Phone number not registered',
-              code: 'PHONE_NOT_FOUND',
-            );
-          }
-
-          throw ServerException(
-            message: response.message ?? 'Failed to request password reset',
-            statusCode: response.statusCode,
-          );
-        },
-      );
-    } on SocketException {
-      throw NetworkException();
-    } on AuthException {
-      rethrow;
-    } on ServerException {
-      rethrow;
-    } catch (e) {
-      throw ServerException(
-          message: 'Failed to request password reset: ${e.toString()}');
-    }
-  }
-
-  @override
-  Future<bool> verifyOtp({
-    required String phone,
-    required String otp,
-  }) async {
-    try {
-      final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
-
-      final either = await apiService.post(
-        ApiEndpoints.verifyOtp,
-        data: {
-          'phone': cleanPhone,
-          'otp': otp,
-        },
-        requiresAuth: false,
-      );
-
-      return either.fold(
-        (failure) => throw _mapFailureToException(failure),
-        (response) {
-          if (response.success) {
-            return true;
-          }
-
-          if (response.statusCode == 400) {
-            throw AuthException(
-              message: 'Invalid or expired OTP',
-              code: 'INVALID_OTP',
-            );
-          }
-
-          throw ServerException(
-            message: response.message ?? 'OTP verification failed',
-            statusCode: response.statusCode,
-          );
-        },
-      );
-    } on SocketException {
-      throw NetworkException();
-    } on AuthException {
-      rethrow;
-    } on ServerException {
-      rethrow;
-    } catch (e) {
-      throw ServerException(
-          message: 'OTP verification failed: ${e.toString()}');
-    }
-  }
-
-  @override
-  Future<bool> resetPassword({
-    required String phone,
-    required String otp,
-    required String newPassword,
-  }) async {
-    try {
-      final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
-
-      final either = await apiService.post(
-        ApiEndpoints.resetPassword,
-        data: {
-          'phone': cleanPhone,
-          'otp': otp,
-          'new_password': newPassword,
-        },
-        requiresAuth: false,
-      );
-
-      return either.fold(
-        (failure) => throw _mapFailureToException(failure),
-        (response) {
-          if (response.success) {
-            return true;
-          }
-
-          if (response.statusCode == 400) {
-            throw AuthException(
-              message: 'Invalid or expired OTP',
-              code: 'INVALID_OTP',
-            );
-          }
-
-          throw ServerException(
-            message: response.message ?? 'Password reset failed',
-            statusCode: response.statusCode,
-          );
-        },
-      );
-    } on SocketException {
-      throw NetworkException();
-    } on AuthException {
-      rethrow;
-    } on ServerException {
-      rethrow;
-    } catch (e) {
-      throw ServerException(message: 'Password reset failed: ${e.toString()}');
-    }
-  }
-
-  @override
-  Future<bool> verifyPhone({
-    required String phone,
-    required String otp,
-  }) async {
-    return verifyOtp(phone: phone, otp: otp);
-  }
-
-  @override
-  Future<bool> resendOtp(String phone) async {
-    try {
-      final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
-
-      final either = await apiService.post(
-        ApiEndpoints.resendOtp,
-        data: {'phone': cleanPhone},
-        requiresAuth: false,
-      );
-
-      return either.fold(
-        (failure) => throw _mapFailureToException(failure),
-        (response) {
-          if (response.success) {
-            return true;
-          }
-
-          if (response.statusCode == 429) {
-            throw AuthException(
-              message: 'Too many requests. Please try again later.',
-              code: 'RATE_LIMITED',
-            );
-          }
-
-          throw ServerException(
-            message: response.message ?? 'Failed to resend OTP',
-            statusCode: response.statusCode,
-          );
-        },
-      );
-    } on SocketException {
-      throw NetworkException();
-    } on AuthException {
-      rethrow;
-    } on ServerException {
-      rethrow;
-    } catch (e) {
-      throw ServerException(message: 'Failed to resend OTP: ${e.toString()}');
     }
   }
 
@@ -783,7 +554,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on NotFoundException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -836,7 +607,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on ValidationException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -897,7 +668,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on ValidationException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -932,7 +703,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -972,7 +743,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on NotFoundException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -1006,7 +777,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -1058,7 +829,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on ValidationException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(message: 'Failed to add user: ${e.toString()}');
@@ -1093,7 +864,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on NotFoundException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(message: 'Failed to remove user: ${e.toString()}');
@@ -1132,7 +903,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on NotFoundException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -1189,7 +960,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -1229,7 +1000,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       throw NetworkException();
     } on AuthException {
       rethrow;
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -1261,7 +1032,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(

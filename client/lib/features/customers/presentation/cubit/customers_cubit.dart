@@ -1,6 +1,8 @@
 // lib/features/customers/presentation/cubit/customers_cubit.dart
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/constants/si_strings.dart';
+import 'package:uuid/uuid.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../data/models/customer_model.dart';
 import '../../../../domain/entities/customer_entity.dart';
@@ -21,6 +23,12 @@ class CustomersCubit extends Cubit<CustomersState> {
   })  : _customerRepository = customerRepository,
         _transactionRepository = transactionRepository,
         super(CustomersState.initial());
+
+  /// Names each payment until it is confirmed, so that trying again after a
+  /// lost answer does not pay twice.
+  final Map<String, String> _paymentIds = {};
+  String _paymentId(String bill, double amount) =>
+      _paymentIds.putIfAbsent('$bill $amount', () => const Uuid().v4());
 
   /// Load all customers
   Future<void> loadCustomers() async {
@@ -229,7 +237,7 @@ class CustomersCubit extends Cubit<CustomersState> {
         final transactionsResult =
             await _customerRepository.getCustomerTransactionHistory(
           customerId: customerId,
-          limit: 20,
+          limit: 100,
         );
 
         final transactions = transactionsResult.fold(
@@ -445,39 +453,36 @@ class CustomersCubit extends Cubit<CustomersState> {
   }
 
   /// Delete customer (optimistic)
-  Future<void> deleteCustomer(String id) async {
-    final previousCustomers = state.customers;
-
-    // Remove from UI immediately
-    final optimisticList = previousCustomers.where((c) => c.id != id).toList();
-    emit(state.copyWith(
-      customers: optimisticList,
-      filteredCustomers: _applyFilters(optimisticList),
-      totalCustomers: optimisticList.length,
-      clearSelectedCustomer: true,
-    ));
-
+  /// True once the customer is gone.
+  Future<bool> deleteCustomer(String id) async {
+    if (state.formStatus == CustomerFormStatus.submitting) return false;
+    emit(state.copyWith(formStatus: CustomerFormStatus.submitting));
+    // The server refuses a customer who still has unpaid bills, so the
+    // customer leaves the list only after it agreed.
     final result = await _customerRepository.deleteCustomer(id);
+    if (isClosed) return false;
 
-    result.fold(
+    return result.fold(
       (failure) {
-        // Revert on failure
-        Log.e('Failed to delete customer $id',
-            error: failure.message, tag: 'CUSTOMER');
         emit(state.copyWith(
           formStatus: CustomerFormStatus.failure,
-          customers: previousCustomers,
-          filteredCustomers: _applyFilters(previousCustomers),
-          totalCustomers: previousCustomers.length,
           formErrorMessage: failure.message,
         ));
+        return false;
       },
       (_) {
-        Log.s('Customer $id deleted successfully', tag: 'CUSTOMER');
+        final left = state.customers.where((c) => c.id != id).toList();
         emit(state.copyWith(
+          customers: left,
+          filteredCustomers: _applyFilters(left),
+          totalCustomers: left.length,
+          clearSelectedCustomer: true,
           formStatus: CustomerFormStatus.success,
-          formSuccessMessage: 'Customer deleted successfully',
+          formSuccessMessage: SiStrings.isSinhala
+              ? 'ගනුදෙනුකරු මකා දමන ලදී'
+              : 'Customer deleted',
         ));
+        return true;
       },
     );
   }
@@ -544,23 +549,27 @@ class CustomersCubit extends Cubit<CustomersState> {
     required PaymentMethod method,
     String? notes,
   }) async {
-    emit(state.copyWith(formStatus: CustomerFormStatus.submitting));
+    if (state.formStatus == CustomerFormStatus.submitting) return;
+    emit(state.copyWith(
+        formStatus: CustomerFormStatus.submitting, clearFormError: true));
 
     final result = await _transactionRepository.addPayment(
+      clientId: _paymentId(transactionId, amount),
       transactionId: transactionId,
       amount: amount,
       method: method,
       notes: notes,
     );
 
-    result.fold(
-      (failure) {
+    await result.fold(
+      (failure) async {
         emit(state.copyWith(
           formStatus: CustomerFormStatus.failure,
           formErrorMessage: failure.message,
         ));
       },
       (transaction) async {
+        _paymentIds.clear();
         // Reload customer detail to get updated balance and transactions
         if (state.selectedCustomer != null) {
           await loadCustomerDetail(state.selectedCustomer!.id);
@@ -582,7 +591,10 @@ class CustomersCubit extends Cubit<CustomersState> {
   /// rather than silently paying only the first transaction like before.
   Future<void> payAllOutstanding() async {
     final customer = state.selectedCustomer;
-    if (customer == null) return;
+    if (customer == null ||
+        state.formStatus == CustomerFormStatus.submitting) {
+      return;
+    }
 
     final txnsWithBalance = state.customerTransactions
         .where((t) => ((t['balance'] as num?)?.toDouble() ?? 0.0) > 0)
@@ -598,6 +610,7 @@ class CustomersCubit extends Cubit<CustomersState> {
       if (transactionId == null || balance <= 0) continue;
 
       final result = await _transactionRepository.addPayment(
+        clientId: _paymentId(transactionId, balance),
         transactionId: transactionId,
         amount: balance,
         method: PaymentMethod.cash,
@@ -615,6 +628,7 @@ class CustomersCubit extends Cubit<CustomersState> {
       }
     }
 
+    _paymentIds.clear();
     await loadCustomerDetail(customer.id);
     emit(state.copyWith(
       formStatus: CustomerFormStatus.success,

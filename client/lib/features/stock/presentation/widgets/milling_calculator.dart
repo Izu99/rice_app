@@ -11,7 +11,6 @@ class MillingCalculator extends StatelessWidget {
   final double expectedHuskKg;
   final double expectedWastageKg;
   final Function(double) onMillingPercentageChanged;
-  final Function(double)? onActualOutputChanged;
 
   const MillingCalculator({
     super.key,
@@ -22,7 +21,6 @@ class MillingCalculator extends StatelessWidget {
     required this.expectedHuskKg,
     required this.expectedWastageKg,
     required this.onMillingPercentageChanged,
-    this.onActualOutputChanged,
   });
 
   @override

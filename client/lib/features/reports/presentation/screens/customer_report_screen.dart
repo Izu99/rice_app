@@ -4,7 +4,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/constants/si_strings.dart';
 import '../../../../core/shared_widgets/loading_overlay.dart';
-import '../../../../core/shared_widgets/h_app_bar.dart';
 import '../../../../core/shared_widgets/app_page_scaffold.dart';
 import '../cubit/reports_cubit.dart';
 import '../cubit/reports_state.dart';
@@ -35,7 +34,7 @@ class _CustomerReportScreenState extends State<CustomerReportScreen> {
                 SiStrings.isSinhala ? 'Customer Report' : 'පාරිභෝගික වාර්තාව',
             onRefresh: () => context.read<ReportsCubit>().loadCustomerReport(),
             body: state.customerReport == null
-                ? _buildEmptyState()
+                ? _buildEmptyState(state)
                 : _buildReportContent(state.customerReport!),
           ),
         );
@@ -43,7 +42,7 @@ class _CustomerReportScreenState extends State<CustomerReportScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(ReportsState state) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -51,7 +50,8 @@ class _CustomerReportScreenState extends State<CustomerReportScreen> {
           Icon(Icons.people_outline, size: 64, color: AppColors.grey400),
           const SizedBox(height: 16),
           Text(
-            'පාරිභෝගික දත්ත පූරණය වෙමින් පවතී...',
+            state.errorMessage ?? 'පාරිභෝගික දත්ත පූරණය වෙමින් පවතී...',
+            textAlign: TextAlign.center,
             style: AppTextStyles.bodyLarge
                 .copyWith(color: AppColors.textSecondary),
           ),

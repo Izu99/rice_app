@@ -156,10 +156,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
       title: 'Super Admin',
       subtitle: 'System management dashboard',
       actions: [
-        IconButton(
-          icon: const Icon(Icons.notifications_outlined, color: Colors.white),
-          onPressed: () {},
-        ),
         BlocBuilder<AuthCubit, AuthState>(
           builder: (ctx, authState) {
             return GestureDetector(
@@ -569,7 +565,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                   isCompact: true,
                   onTap: () {
                     context.read<AdminCubit>().selectCompany(company);
-                    context.push('/admin/companies/${company.id}');
+                    context.push('/admin/companies/edit/${company.id}');
                   },
                 ),
               ))

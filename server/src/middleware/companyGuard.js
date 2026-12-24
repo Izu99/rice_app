@@ -1,49 +1,31 @@
 const mongoose = require('mongoose')
 const { errorResponse } = require('../utils/responseHandler')
+const { isObjectId } = require('../utils/validate')
 
 /**
- * Company data isolation middleware
- * Ensures users can only access data from their own company
- * Super admins can access any company data (with optional companyId filter)
+ * Keeps every request inside the user's own company. The super admin may look
+ * at everything, or at one company with ?companyId=, and must name the company
+ * before changing anything.
  */
-const companyGuard = (req, res, next) => {
-  // Ensure user is authenticated
-  if (!req.user) {
-    return errorResponse(res, 'Authentication required.', 401)
-  }
+module.exports = (req, res, next) => {
+  if (!req.user) return errorResponse(res, 'Authentication required.', 401)
 
-  const { role, companyId: rawCompanyId } = req.user
-
-  // Super admin logic
-  if (role === 'admin') {
-    // If companyId provided in query params, filter by that company
-    if (req.query.companyId) {
-      const companyId = new mongoose.Types.ObjectId(req.query.companyId)
-      req.companyFilter = { companyId }
-      req.companyId = companyId
-    } else {
-      // No filter - super admin can see all data
+  let id = req.user.companyId
+  if (req.user.role === 'admin') {
+    id = req.query.companyId
+    if (!id) {
+      if (req.method !== 'GET') return errorResponse(res, 'Choose a company first.', 400)
       req.companyFilter = {}
       req.companyId = null
+      return next()
     }
-    return next()
   }
 
-  // Company user logic
-  if (!rawCompanyId) {
+  if (!isObjectId(id)) {
     return errorResponse(res, 'Company association not found. Please contact support.', 403)
   }
-
-  // Set company filter for company-level data isolation
-  const companyId = new mongoose.Types.ObjectId(rawCompanyId)
+  const companyId = new mongoose.Types.ObjectId(String(id))
   req.companyFilter = { companyId }
   req.companyId = companyId
-
-  // For GET requests: automatically apply company filter
-  // For POST/PUT requests: ensure data belongs to user's company
-  // For route params with IDs: controllers should verify ownership
-
   next()
 }
-
-module.exports = companyGuard

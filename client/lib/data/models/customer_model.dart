@@ -63,7 +63,7 @@ class CustomerModel extends Equatable {
       serverId: json['server_id']?.toString() ?? json['_id']?.toString(),
       name: json['name']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
-      secondaryPhone: json['secondary_phone']?.toString(),
+      secondaryPhone: (json['secondary_phone'] ?? json['secondaryPhone'])?.toString(),
       email: json['email']?.toString(),
       address: json['address']?.toString(),
       city: json['city']?.toString(),
@@ -387,7 +387,7 @@ class CustomerModel extends Equatable {
   static DateTime? _parseDateTime(dynamic value) {
     if (value == null) return null;
     if (value is DateTime) return value;
-    if (value is String) return DateTime.tryParse(value);
+    if (value is String) return DateTime.tryParse(value)?.toLocal();
     return null;
   }
 

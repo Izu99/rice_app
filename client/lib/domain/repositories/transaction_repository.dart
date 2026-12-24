@@ -74,6 +74,7 @@ abstract class TransactionRepository {
   /// Create a buy transaction (purchasing from farmer/supplier)
   ///
   /// Parameters:
+  /// - [clientId]: name of this attempt; the server saves it only once
   /// - [customerId]: Seller/farmer's ID
   /// - [companyId]: Company ID
   /// - [createdById]: User creating the transaction
@@ -88,6 +89,7 @@ abstract class TransactionRepository {
   /// Returns the created [TransactionEntity]
   /// Also updates stock (adds stock)
   Future<Either<Failure, TransactionEntity>> createBuyTransaction({
+    String? clientId,
     required String customerId,
     required String companyId,
     required String createdById,
@@ -117,6 +119,7 @@ abstract class TransactionRepository {
   /// Also updates stock (deducts stock)
   /// Fails if insufficient stock
   Future<Either<Failure, TransactionEntity>> createSellTransaction({
+    String? clientId,
     required String customerId,
     required String companyId,
     required String createdById,
@@ -167,6 +170,7 @@ abstract class TransactionRepository {
   ///
   /// Returns the updated [TransactionEntity]
   Future<Either<Failure, TransactionEntity>> addPayment({
+    String? clientId,
     required String transactionId,
     required double amount,
     required PaymentMethod method,

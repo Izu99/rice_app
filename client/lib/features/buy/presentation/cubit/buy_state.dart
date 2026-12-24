@@ -381,7 +381,14 @@ class BuyState extends Equatable {
   }
 
   /// Check if has items
-  bool get hasItems => tempItems.isNotEmpty;
+  bool get hasItems => tempItems.isNotEmpty || sessionBatches.isNotEmpty;
+
+  /// What is typed can go into the table
+  bool get canAddItem =>
+      selectedCustomer != null &&
+      currentBags > 0 &&
+      currentWeight > 0 &&
+      pricePerKg > 0;
 
   /// Check if all prices set
   bool get allPricesSet => tempItems.every((item) => item.isPriceSet);
@@ -414,8 +421,7 @@ class BuyState extends Equatable {
 
   /// Check if can finalize the entire session (CONFIRM / ADD TO STOCK)
   bool get canConfirmStock {
-    return selectedCustomer != null &&
-        (sessionBatches.isNotEmpty || tempItems.isNotEmpty);
+    return selectedCustomer != null && hasItems && allPricesSet;
   }
 
   /// Copy with method

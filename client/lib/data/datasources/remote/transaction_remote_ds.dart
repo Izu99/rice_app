@@ -1,7 +1,5 @@
 // lib/data/datasources/remote/transaction_remote_ds.dart
 
-import 'package:flutter/foundation.dart';
-import 'dart:convert';
 import 'dart:io';
 import '../../../core/network/api_service.dart';
 import '../../../core/constants/api_endpoints.dart';
@@ -82,6 +80,7 @@ abstract class TransactionRemoteDataSource {
 
   /// Add payment to transaction
   Future<TransactionModel> addPayment({
+    String? clientId,
     required String transactionId,
     required double amount,
     required PaymentMethod method,
@@ -175,7 +174,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -213,7 +212,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -253,7 +252,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -268,42 +267,18 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
     TransactionType? type,
   }) async {
     try {
-      final queryParams = <String, String>{
-        'start_date': startDate.toIso8601String(),
-        'end_date': endDate.toIso8601String(),
-      };
-
-      if (type != null) {
-        queryParams['type'] = type.name;
-      }
-
-      final either = await apiService.get(
-        ApiEndpoints.transactions,
-        queryParameters: queryParams,
-      );
-
-      return either.fold(
-        (failure) => throw _mapFailureToException(failure),
-        (response) {
-          if (response.success && response.data != null) {
-            final List<dynamic> transactionsJson =
-                response.data['transactions'] ?? response.data;
-            return transactionsJson
-                .map((json) =>
-                    TransactionModel.fromJson(json as Map<String, dynamic>))
-                .toList();
-          }
-
-          throw ServerException(
-            message: response.message ??
-                'Failed to fetch transactions by date range',
-            statusCode: response.statusCode,
-          );
-        },
-      );
+      final rows = await apiService
+          .getAllRows(ApiEndpoints.transactions, 'transactions', query: {
+        'start_date': startDate.toUtc().toIso8601String(),
+        'end_date': endDate.toUtc().toIso8601String(),
+        if (type != null) 'type': type.name,
+      });
+      return rows.map(TransactionModel.fromJson).toList();
+    } on Failure catch (failure) {
+      throw _mapFailureToException(failure);
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -334,8 +309,6 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
           ? ApiEndpoints.buyTransactions
           : ApiEndpoints.sellTransactions;
 
-      debugPrint(
-          '🚀 Sending POST to $endpoint with data: ${jsonEncode(transaction.toJsonForApi())}');
       final either = await apiService.post(
         endpoint,
         data: transaction.toJsonForApi(),
@@ -344,7 +317,6 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       return either.fold(
         (failure) => throw _mapFailureToException(failure),
         (response) {
-          debugPrint('📥 Received response: ${jsonEncode(response.data)}');
           if (response.success && response.data != null) {
             final data = response.data;
             if (data is Map<String, dynamic> &&
@@ -378,7 +350,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on ValidationException {
       rethrow;
@@ -403,7 +375,8 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
         (failure) => throw _mapFailureToException(failure),
         (response) {
           if (response.success && response.data != null) {
-            return TransactionModel.fromJson(response.data);
+            return TransactionModel.fromJson(
+                response.data['transaction'] ?? response.data);
           }
 
           if (response.statusCode == 404) {
@@ -428,7 +401,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -476,7 +449,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -514,7 +487,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -568,7 +541,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       final either = await apiService.get(
         ApiEndpoints.transactionUpdates,
         queryParameters: {
-          'updated_after': dateTime.toIso8601String(),
+          'updated_after': dateTime.toUtc().toIso8601String(),
         },
       );
 
@@ -592,7 +565,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -625,7 +598,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -659,7 +632,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -689,7 +662,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -706,10 +679,10 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       final queryParams = <String, String>{};
 
       if (startDate != null) {
-        queryParams['start_date'] = startDate.toIso8601String();
+        queryParams['start_date'] = startDate.toUtc().toIso8601String();
       }
       if (endDate != null) {
-        queryParams['end_date'] = endDate.toIso8601String();
+        queryParams['end_date'] = endDate.toUtc().toIso8601String();
       }
 
       final either = await apiService.get(
@@ -733,7 +706,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -769,7 +742,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -803,7 +776,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -840,7 +813,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -859,7 +832,8 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
         (failure) => throw _mapFailureToException(failure),
         (response) {
           if (response.success && response.data != null) {
-            return TransactionModel.fromJson(response.data);
+            return TransactionModel.fromJson(
+                response.data['transaction'] ?? response.data);
           }
 
           if (response.statusCode == 404) {
@@ -883,7 +857,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -897,6 +871,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
 
   @override
   Future<TransactionModel> addPayment({
+    String? clientId,
     required String transactionId,
     required double amount,
     required PaymentMethod method,
@@ -908,6 +883,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
         data: {
           'amount': amount,
           'paymentMethod': method.value,
+          if (clientId != null) 'clientId': clientId,
           if (notes != null) 'notes': notes,
         },
       );
@@ -921,7 +897,8 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
               return TransactionModel.fromJson(
                   transactionJson as Map<String, dynamic>);
             }
-            return TransactionModel.fromJson(response.data);
+            return TransactionModel.fromJson(
+                response.data['transaction'] ?? response.data);
           }
 
           if (response.statusCode == 404) {
@@ -945,7 +922,7 @@ class TransactionRemoteDataSourceImpl implements TransactionRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;

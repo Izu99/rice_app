@@ -11,7 +11,7 @@ const UserSchema = new mongoose.Schema({
     trim: true,
     validate: {
       validator: function (v) {
-        return /^\w+([-.]?\w+)*@\w+([-.]?\w+)*(\.\w{2,3})+$/.test(v)
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
       },
       message: 'Please enter a valid email'
     }
@@ -76,10 +76,7 @@ const UserSchema = new mongoose.Schema({
   lastLoginAt: {
     type: Date
   },
-  passwordResetToken: {
-    type: String
-  },
-  passwordResetExpires: {
+  passwordChangedAt: {
     type: Date
   }
 }, {
@@ -87,8 +84,6 @@ const UserSchema = new mongoose.Schema({
 })
 
 // Indexes
-UserSchema.index({ email: 1 }, { unique: true })
-UserSchema.index({ phone: 1 }, { unique: true, sparse: true })
 UserSchema.index({ companyId: 1 })
 UserSchema.index({ role: 1 })
 
@@ -97,9 +92,13 @@ UserSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next()
 
   try {
-    const saltRounds = parseInt(process.env.BCRYPT_ROUNDS) || 12
+    // Slow on purpose, against guessing; quick only while the tests run
+    const saltRounds = process.env.NODE_ENV === 'test' ? 4 : 12
     const salt = await bcrypt.genSalt(saltRounds)
     this.password = await bcrypt.hash(this.password, salt)
+    // Whole seconds, the same as a token's issue time, so that a token made
+    // right after the change still works.
+    if (!this.isNew) this.passwordChangedAt = new Date(Math.floor(Date.now() / 1000) * 1000)
     next()
   } catch (error) {
     next(error)
@@ -119,19 +118,29 @@ UserSchema.methods.comparePassword = async function (candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password)
 }
 
-// Method to generate JWT token
+/**
+ * The role this account really has. Only an account that belongs to no company
+ * is the super admin. Self registration used to give company owners the role
+ * "admin", which opened every other company's data, so those count as owners.
+ */
+UserSchema.methods.effectiveRole = function () {
+  return this.role === 'admin' && this.companyId ? 'company' : this.role
+}
+
+/** Why this account may not be used now, or null. Needs companyId populated. */
+UserSchema.methods.loginBlockedReason = function () {
+  if (!this.isActive) return 'Your account has been deactivated. Please contact support.'
+  if (this.effectiveRole() === 'admin') return null
+  if (!this.companyId) return 'Your company no longer exists. Please contact support.'
+  if (this.companyId.status === 'pending') return 'Your company is waiting for approval. Please try again later.'
+  if (this.companyId.status !== 'active') return 'Your company account is not active. Please contact support.'
+  return null
+}
+
+// The token only names the user: role and company are read fresh every time.
 UserSchema.methods.generateAuthToken = function () {
-  const payload = {
-    id: this._id,
-    email: this.email,
-    role: this.role,
-    companyId: this.companyId
-  }
-
-  const expiresIn = process.env.JWT_EXPIRE || '24h'
-
-  return jwt.sign(payload, process.env.JWT_SECRET, {
-    expiresIn
+  return jwt.sign({ id: this._id }, process.env.JWT_SECRET, {
+    expiresIn: process.env.JWT_EXPIRE || '24h'
   })
 }
 
@@ -139,8 +148,6 @@ UserSchema.methods.generateAuthToken = function () {
 UserSchema.methods.toJSON = function () {
   const userObject = this.toObject()
   delete userObject.password
-  delete userObject.passwordResetToken
-  delete userObject.passwordResetExpires
   return userObject
 }
 

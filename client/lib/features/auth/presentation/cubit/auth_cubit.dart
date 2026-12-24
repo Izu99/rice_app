@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import '../../../../domain/entities/user_entity.dart';
 import '../../../../domain/repositories/auth_repository.dart';
 import '../../../../core/constants/si_strings.dart';
 import '../../../../injection_container.dart' as di;
@@ -28,14 +29,19 @@ import 'auth_state.dart';
 class AuthCubit extends Cubit<AuthState> {
   final AuthRepository _authRepository;
   final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
-  GoogleSignInAccount? _currentGoogleUser;
+  late final Future<void> _googleReady = _googleSignIn.initialize(
+    // The "web client" id: with it Google gives a token the server can check.
+    serverClientId:
+        '816656670559-ucfdqo2gn4h9gst50rtfi9sjlm8428ja.apps.googleusercontent.com',
+  );
 
   AuthCubit({
     required AuthRepository authRepository,
   })  : _authRepository = authRepository,
         super(AuthState.initial()) {
-    debugPrint('>>> [AUTH CUBIT] created');
-    _initializeGoogleSignIn();
+    if (di.sl.isRegistered<ApiService>()) {
+      di.sl<ApiService>().onTokenExpired = _sessionExpired;
+    }
     checkAuthStatus();
   }
 
@@ -50,156 +56,56 @@ class AuthCubit extends Cubit<AuthState> {
     super.emit(state);
   }
 
-  /// Initialize Google Sign-In with required configuration
-  Future<void> _initializeGoogleSignIn() async {
-    // Google Sign-In is not supported on Windows/Linux desktop
-    if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) return;
+  /// Google Sign-In exists on phones and web, not on Windows and Linux.
+  bool get _googleSupported =>
+      kIsWeb || !(Platform.isWindows || Platform.isLinux);
 
-    try {
-      // Note: Use the 'Web Client ID' from Google Cloud Console here as serverClientId.
-      // This is required to obtain an idToken for backend verification.
-      await _googleSignIn.initialize(
-        serverClientId:
-            '816656670559-ucfdqo2gn4h9gst50rtfi9sjlm8428ja.apps.googleusercontent.com',
-      );
-
-      // Listen to authentication events for reactive UI/State updates
-      _googleSignIn.authenticationEvents.listen(
-        _handleGoogleAuthEvent,
-        onError: (error) => _handleGoogleAuthError(error),
-      );
-
-      // Try to recover a previous silent sign-in if any
-      _googleSignIn.attemptLightweightAuthentication();
-    } catch (e) {
-      Log.w('Google Sign-In initialization failed: $e', tag: 'AUTH');
-    }
+  /// The server refused the login: expired, password changed or suspended.
+  Future<void> _sessionExpired(String? message) async {
+    if (state.authStatus == AuthStatus.unauthenticated) return;
+    await _authRepository.logout();
+    _resetAllCubits();
+    emit(state.copyWith(
+      authStatus: AuthStatus.unauthenticated,
+      loginStatus: LoginStatus.failure,
+      clearUser: true,
+      errorMessage: message ?? SiStrings.sessionExpired,
+    ));
   }
 
-  void _handleGoogleAuthEvent(GoogleSignInAuthenticationEvent? event) async {
-    Log.auth('Google Auth Event: $event');
-    if (event is GoogleSignInAuthenticationEventSignIn) {
-      _currentGoogleUser = event.user;
-      final user = event.user;
-      // If we are not currently in a loading state for login,
-      // this might be a background sign-in or lightweight auth
-      if (state.loginStatus != LoginStatus.loading &&
-          state.authStatus != AuthStatus.authenticated) {
-        final auth = await user.authentication;
-        if (auth.idToken != null) {
-          final result =
-              await _authRepository.googleLogin(idToken: auth.idToken!);
-          result.fold(
-            (failure) => Log.e('Google Auto-Login failed: ${failure.message}',
-                tag: 'AUTH'),
-            (userEntity) {
-              emit(state.copyWith(
-                authStatus: AuthStatus.authenticated,
-                user: userEntity,
-                clearError: true,
-              ));
-              refreshUser();
-            },
-          );
-        }
-      }
-    } else if (event is GoogleSignInAuthenticationEventSignOut) {
-      _currentGoogleUser = null;
-    }
-  }
-
-  void _handleGoogleAuthError(Object error) {
-    Log.e('Google Auth Error: $error', tag: 'AUTH');
-  }
-
-  /// Check if user is already logged in
+  /// Open the app with the last known user at once, then ask the server.
   Future<void> checkAuthStatus() async {
-    debugPrint('>>> [AUTH CUBIT] checkAuthStatus start');
-    // Try to load from cache first for immediate UI update
-    final cachedUserResult = await _authRepository.getCurrentUser();
-    final cachedUser = cachedUserResult.fold((l) => null, (r) => r);
-
-    if (cachedUser != null) {
-      final cachedCompanyResult = await _authRepository.getCompany();
-      final cachedCompany = cachedCompanyResult.fold((l) => null, (r) => r);
-
+    final loggedIn =
+        (await _authRepository.isLoggedIn()).fold((_) => false, (ok) => ok);
+    if (!loggedIn) {
+      final saved = _authRepository.savedIdentifier;
       emit(state.copyWith(
-        authStatus: AuthStatus.authenticated,
-        user: cachedUser,
-        company: cachedCompany,
+        authStatus: AuthStatus.unauthenticated,
+        savedIdentifier: saved,
+        rememberMe: saved != null,
+        clearUser: true,
       ));
-    } else {
-      emit(state.copyWith(authStatus: AuthStatus.loading));
+      return;
     }
 
-    final isLoggedInResult = await _authRepository.isLoggedIn();
+    emit(state.copyWith(
+      authStatus: AuthStatus.authenticated,
+      user: _authRepository.cachedUser,
+      company: _authRepository.cachedCompany,
+    ));
 
-    await isLoggedInResult.fold(
-      (failure) async {
-        emit(state.copyWith(
-          authStatus: AuthStatus.unauthenticated,
-          clearUser: true,
-          clearError: true,
-        ));
-      },
-      (isLoggedIn) async {
-        if (isLoggedIn) {
-          // Verify with server in background
-          final userResult = await _authRepository.getCurrentUser();
-          await userResult.fold(
-            (failure) async {
-              // If background check fails but we have cache, keep it
-              // unless it's an AuthFailure (invalid token)
-              if (state.user == null) {
-                emit(state.copyWith(
-                  authStatus: AuthStatus.unauthenticated,
-                  errorMessage: failure.message,
-                ));
-              }
-            },
-            (user) async {
-              final companyResult = await _authRepository.getCompany();
-              final company = companyResult.fold((l) => null, (r) => r);
-
-              emit(state.copyWith(
-                authStatus: AuthStatus.authenticated,
-                user: user,
-                company: company,
-                clearError: true,
-              ));
-            },
-          );
-        } else {
-          // Not logged in
-          await _loadSavedCredentials();
-          emit(state.copyWith(
-            authStatus: AuthStatus.unauthenticated,
-            clearUser: true,
-            clearError: true,
-          ));
-        }
-      },
-    );
-  }
-
-  /// Load saved credentials for auto-fill
-  Future<void> _loadSavedCredentials() async {
-    final credentialsResult = await _authRepository.getSavedCredentials();
-
-    credentialsResult.fold(
-      (failure) {
-        // No saved credentials, ignore
-      },
-      (credentials) {
-        if (credentials != null) {
-          emit(state.copyWith(
-            savedPhone: credentials['phone'],
-            savedPassword: credentials['password'],
-            rememberMe: credentials['rememberMe'] ?? false,
-          ));
-        }
-      },
-    );
+    // A new token at every start, so daily users are not asked to log in. When
+    // the old one is refused _sessionExpired runs; without internet the last
+    // known user stays.
+    final user =
+        (await _authRepository.refreshToken()).fold((_) => null, (u) => u);
+    if (user == null || !state.isAuthenticated) return;
+    emit(state.copyWith(user: user));
+    final company =
+        (await _authRepository.getCompany()).fold((_) => null, (c) => c);
+    if (company != null && state.isAuthenticated) {
+      emit(state.copyWith(company: company));
+    }
   }
 
   /// Login with identifier (email or phone) and password
@@ -223,14 +129,8 @@ class AuthCubit extends Cubit<AuthState> {
       clearError: true,
     ));
 
-    // Determine if identifier is email or phone
-    final loginData = _isEmail(identifier)
-        ? {'email': identifier, 'password': password}
-        : {'phone': identifier, 'password': password};
-
     final result = await _authRepository.login(
-      phone:
-          identifier, // Keep for backward compatibility, but send proper data
+      phone: identifier, // an email works too
       password: password,
       rememberMe: rememberMe,
     );
@@ -244,120 +144,65 @@ class AuthCubit extends Cubit<AuthState> {
         ));
       },
       (user) async {
-        // Get company
-        Log.auth(
-            'User authenticated: ${user.name}, CompanyID: ${user.companyId}');
-        final companyResult = await _authRepository.getCompany();
-        final company = companyResult.fold((l) => null, (r) => r);
-
         emit(state.copyWith(
-          loginStatus: LoginStatus.success,
-          authStatus: AuthStatus.authenticated,
-          user: user,
-          company: company,
           rememberMe: rememberMe,
-          savedIdentifier: identifier, // Save the identifier used for login
-          clearError: true,
+          savedIdentifier: rememberMe ? identifier : null,
         ));
+        await _loggedIn(user);
       },
     );
   }
 
   /// Login with Google
   Future<void> googleLogin() async {
-    // Google Sign-In is not supported on Windows/Linux desktop
-    if (!kIsWeb && (Platform.isWindows || Platform.isLinux)) {
-      emit(state.copyWith(
-        loginStatus: LoginStatus.failure,
-        errorMessage: 'Google Sign-In is not supported on this platform.',
-      ));
-      return;
-    }
+    void fail(String message) => emit(state.copyWith(
+        loginStatus: LoginStatus.failure, errorMessage: message));
 
+    if (state.loginStatus == LoginStatus.loading) return;
+    emit(state.copyWith(loginStatus: LoginStatus.loading, clearError: true));
     try {
-      emit(state.copyWith(
-        loginStatus: LoginStatus.loading,
-        clearError: true,
-      ));
-
-      // Use attemptLightweightAuthentication for "silent" sign-in check
-      // This is the new way in 7.0+ instead of signInSilently()
-      _googleSignIn.attemptLightweightAuthentication();
-
-      // For explicit sign-in, use supportsAuthenticate check
+      if (!_googleSupported) return fail(SiStrings.googleNotAvailable);
+      await _googleReady;
       if (!_googleSignIn.supportsAuthenticate()) {
-        emit(state.copyWith(
-          loginStatus: LoginStatus.failure,
-          errorMessage:
-              'Google Sign-In is not supported on this platform/configuration.',
-        ));
-        return;
+        return fail(SiStrings.googleNotAvailable);
       }
 
-      final GoogleSignInAccount googleUser = await _googleSignIn.authenticate(
+      final account = await _googleSignIn.authenticate(
         scopeHint: ['email', 'profile'],
       );
-
-      _currentGoogleUser = googleUser;
-
-      final GoogleSignInAuthentication googleAuth =
-          await googleUser.authentication;
-      final String? idToken = googleAuth.idToken;
-
-      if (idToken == null) {
-        emit(state.copyWith(
-          loginStatus: LoginStatus.failure,
-          errorMessage: 'Failed to get ID token from Google',
-        ));
-        return;
-      }
+      final idToken = account.authentication.idToken;
+      if (idToken == null) return fail(SiStrings.googleNotAvailable);
 
       final result = await _authRepository.googleLogin(idToken: idToken);
-
       await result.fold(
-        (failure) async {
-          // Check if message is related to account not found to show localized message
-          String errorMsg = failure.message;
-          if (errorMsg.contains('Account not found') ||
-              errorMsg.contains('administrator to register')) {
-            errorMsg = SiStrings.accountNotFound;
-          }
-
-          emit(state.copyWith(
-            loginStatus: LoginStatus.failure,
-            errorMessage: errorMsg,
-          ));
-        },
-        (user) async {
-          final companyResult = await _authRepository.getCompany();
-          final company = companyResult.fold((l) => null, (r) => r);
-
-          emit(state.copyWith(
-            loginStatus: LoginStatus.success,
-            authStatus: AuthStatus.authenticated,
-            user: user,
-            company: company,
-            clearError: true,
-          ));
-        },
+        (failure) async => fail(failure.message.contains('Account not found')
+            ? SiStrings.accountNotFound
+            : failure.message),
+        _loggedIn,
       );
+    } on GoogleSignInException catch (e) {
+      Log.w('Google Sign-In: ${e.code} ${e.description}', tag: 'AUTH');
+      // Android also says "canceled" when the app is not registered with
+      // Google, so staying silent would hide that.
+      fail(e.code == GoogleSignInExceptionCode.canceled
+          ? SiStrings.googleCancelled
+          : SiStrings.googleNotAvailable);
     } catch (e) {
-      if (e is GoogleSignInException &&
-          e.code == GoogleSignInExceptionCode.canceled) {
-        emit(state.copyWith(loginStatus: LoginStatus.initial));
-        return;
-      }
-      emit(state.copyWith(
-        loginStatus: LoginStatus.failure,
-        errorMessage: 'Google Sign-In failed: ${e.toString()}',
-      ));
+      Log.w('Google Sign-In failed: $e', tag: 'AUTH');
+      fail(SiStrings.googleNotAvailable);
     }
   }
 
-  /// Check if string is an email
-  bool _isEmail(String value) {
-    final emailRegex = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-    return emailRegex.hasMatch(value);
+  Future<void> _loggedIn(UserEntity user) async {
+    final company =
+        (await _authRepository.getCompany()).fold((_) => null, (c) => c);
+    emit(state.copyWith(
+      loginStatus: LoginStatus.success,
+      authStatus: AuthStatus.authenticated,
+      user: user,
+      company: company,
+      clearError: true,
+    ));
   }
 
   /// Validate login input
@@ -386,8 +231,6 @@ class AuthCubit extends Cubit<AuthState> {
     // Validate password
     if (password.isEmpty) {
       errors['password'] = 'Password is required';
-    } else if (password.length < 6) {
-      errors['password'] = 'Password must be at least 6 characters';
     }
 
     return errors;
@@ -395,38 +238,22 @@ class AuthCubit extends Cubit<AuthState> {
 
   /// Logout user
   Future<void> logout() async {
-    emit(state.copyWith(authStatus: AuthStatus.loading));
+    await _authRepository.logout();
+    _resetAllCubits();
+    emit(state.copyWith(
+      authStatus: AuthStatus.unauthenticated,
+      loginStatus: LoginStatus.initial,
+      clearUser: true,
+      clearError: true,
+    ));
 
-    // Sign out from Google if signed in
+    if (!_googleSupported) return;
     try {
+      await _googleReady;
       await _googleSignIn.signOut();
     } catch (e) {
       Log.w('Google Sign-Out error: $e', tag: 'AUTH');
     }
-
-    final result = await _authRepository.logout();
-
-    // Reset all session-based Cubits to clear stale data
-    _resetAllCubits();
-
-    result.fold(
-      (failure) {
-        // Even on failure, clear local state
-        emit(state.copyWith(
-          authStatus: AuthStatus.unauthenticated,
-          clearUser: true,
-          clearError: true,
-        ));
-      },
-      (_) {
-        emit(state.copyWith(
-          authStatus: AuthStatus.unauthenticated,
-          loginStatus: LoginStatus.initial,
-          clearUser: true,
-          clearError: true,
-        ));
-      },
-    );
   }
 
   /// Reset all Cubits that might contain user-specific data
@@ -453,154 +280,6 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
-  /// Request password reset OTP
-  Future<void> requestPasswordReset(String phone) async {
-    // Validate phone
-    final cleanPhone = phone.replaceAll(RegExp(r'[^\d]'), '');
-    if (cleanPhone.isEmpty || cleanPhone.length < 9) {
-      emit(state.copyWith(
-        passwordResetStatus: PasswordResetStatus.failure,
-        errorMessage: 'Please enter a valid phone number',
-      ));
-      return;
-    }
-
-    emit(state.copyWith(
-      passwordResetStatus: PasswordResetStatus.sendingOtp,
-      clearError: true,
-    ));
-
-    final result = await _authRepository.requestPasswordReset(phone);
-
-    result.fold(
-      (failure) {
-        emit(state.copyWith(
-          passwordResetStatus: PasswordResetStatus.failure,
-          errorMessage: failure.message,
-        ));
-      },
-      (_) {
-        emit(state.copyWith(
-          passwordResetStatus: PasswordResetStatus.otpSent,
-          successMessage: 'OTP sent to your phone',
-        ));
-      },
-    );
-  }
-
-  /// Verify OTP
-  Future<void> verifyOtp({
-    required String phone,
-    required String otp,
-  }) async {
-    if (otp.isEmpty || otp.length < 4) {
-      emit(state.copyWith(
-        passwordResetStatus: PasswordResetStatus.failure,
-        errorMessage: 'Please enter a valid OTP',
-      ));
-      return;
-    }
-
-    emit(state.copyWith(
-      passwordResetStatus: PasswordResetStatus.verifyingOtp,
-      clearError: true,
-    ));
-
-    final result = await _authRepository.verifyOtp(phone: phone, otp: otp);
-
-    result.fold(
-      (failure) {
-        emit(state.copyWith(
-          passwordResetStatus: PasswordResetStatus.failure,
-          errorMessage: failure.message,
-        ));
-      },
-      (_) {
-        emit(state.copyWith(
-          passwordResetStatus: PasswordResetStatus.otpVerified,
-          successMessage: 'OTP verified successfully',
-        ));
-      },
-    );
-  }
-
-  /// Reset password
-  Future<void> resetPassword({
-    required String phone,
-    required String otp,
-    required String newPassword,
-    required String confirmPassword,
-  }) async {
-    // Validate passwords
-    if (newPassword.isEmpty || newPassword.length < 6) {
-      emit(state.copyWith(
-        passwordResetStatus: PasswordResetStatus.failure,
-        errorMessage: 'Password must be at least 6 characters',
-      ));
-      return;
-    }
-
-    if (newPassword != confirmPassword) {
-      emit(state.copyWith(
-        passwordResetStatus: PasswordResetStatus.failure,
-        errorMessage: 'Passwords do not match',
-      ));
-      return;
-    }
-
-    emit(state.copyWith(
-      passwordResetStatus: PasswordResetStatus.resettingPassword,
-      clearError: true,
-    ));
-
-    final result = await _authRepository.resetPassword(
-      phone: phone,
-      otp: otp,
-      newPassword: newPassword,
-    );
-
-    result.fold(
-      (failure) {
-        emit(state.copyWith(
-          passwordResetStatus: PasswordResetStatus.failure,
-          errorMessage: failure.message,
-        ));
-      },
-      (_) {
-        emit(state.copyWith(
-          passwordResetStatus: PasswordResetStatus.success,
-          successMessage: 'Password reset successfully. Please login.',
-        ));
-      },
-    );
-  }
-
-  /// Resend OTP
-  Future<void> resendOtp(String phone) async {
-    emit(state.copyWith(
-      passwordResetStatus: PasswordResetStatus.sendingOtp,
-      clearError: true,
-    ));
-
-    final result = await _authRepository.resendOtp(phone);
-
-    result.fold(
-      (failure) {
-        emit(state.copyWith(
-          passwordResetStatus:
-              PasswordResetStatus.otpSent, // Keep in OTP sent state
-          errorMessage: failure.message,
-        ));
-      },
-      (_) {
-        emit(state.copyWith(
-          passwordResetStatus: PasswordResetStatus.otpSent,
-          successMessage: 'OTP resent successfully',
-        ));
-      },
-    );
-  }
-
   /// Toggle password visibility
   void togglePasswordVisibility() {
     emit(state.copyWith(isPasswordVisible: !state.isPasswordVisible));
@@ -621,105 +300,6 @@ class AuthCubit extends Cubit<AuthState> {
   /// Clear error
   void clearError() {
     emit(state.copyWith(clearError: true));
-  }
-
-  /// Reset password reset status
-  void resetPasswordResetStatus() {
-    emit(state.copyWith(
-      passwordResetStatus: PasswordResetStatus.initial,
-      clearError: true,
-    ));
-  }
-
-  /// Update user profile
-  Future<void> updateProfile({
-    String? name,
-    String? email,
-    String? avatar,
-  }) async {
-    emit(state.copyWith(authStatus: AuthStatus.loading));
-
-    final result = await _authRepository.updateProfile(
-      name: name,
-      email: email,
-      avatar: avatar,
-    );
-
-    result.fold(
-      (failure) {
-        emit(state.copyWith(
-          authStatus: AuthStatus.authenticated,
-          errorMessage: failure.message,
-        ));
-      },
-      (user) {
-        emit(state.copyWith(
-          authStatus: AuthStatus.authenticated,
-          user: user,
-          successMessage: 'Profile updated successfully',
-          clearError: true,
-        ));
-      },
-    );
-  }
-
-  /// Change password
-  Future<void> changePassword({
-    required String currentPassword,
-    required String newPassword,
-    required String confirmPassword,
-  }) async {
-    // Validate
-    if (newPassword.length < 6) {
-      emit(state.copyWith(
-        errorMessage: 'Password must be at least 6 characters',
-      ));
-      return;
-    }
-
-    if (newPassword != confirmPassword) {
-      emit(state.copyWith(
-        errorMessage: 'Passwords do not match',
-      ));
-      return;
-    }
-
-    emit(state.copyWith(authStatus: AuthStatus.loading, clearError: true));
-
-    final result = await _authRepository.changePassword(
-      currentPassword: currentPassword,
-      newPassword: newPassword,
-    );
-
-    result.fold(
-      (failure) {
-        emit(state.copyWith(
-          authStatus: AuthStatus.authenticated,
-          errorMessage: failure.message,
-        ));
-      },
-      (_) {
-        emit(state.copyWith(
-          authStatus: AuthStatus.authenticated,
-          successMessage: 'Password changed successfully',
-          clearError: true,
-        ));
-      },
-    );
-  }
-
-  /// Refresh user data
-  Future<void> refreshUser() async {
-    final userResult = await _authRepository.getCurrentUser();
-
-    userResult.fold(
-      (failure) {
-        // Ignore refresh failures
-      },
-      (user) {
-        emit(state.copyWith(user: user));
-      },
-    );
   }
 
   /// Register a new company (Public)

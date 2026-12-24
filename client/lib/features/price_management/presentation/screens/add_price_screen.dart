@@ -10,7 +10,6 @@ import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/shared_widgets/custom_text_field.dart';
 import '../../../../core/shared_widgets/loading_overlay.dart';
 import '../../../../core/shared_widgets/h_app_bar.dart';
-import '../../../../core/shared_widgets/app_page_scaffold.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
 import '../cubit/price_management_cubit.dart';

@@ -1,473 +1,299 @@
 const StockItem = require('../models/StockItem')
+const StockAdjustment = require('../models/StockAdjustment')
 const Transaction = require('../models/Transaction')
 const MillingRecord = require('../models/MillingRecord')
-const { validationResult } = require('express-validator')
-const { errorResponse, successResponse } = require('../utils/responseHandler')
+const stock = require('../services/stockService')
+const unitOfWork = require('../services/unitOfWork')
+const { action, successResponse } = require('../utils/responseHandler')
+const {
+  AppError, isObjectId, num, positive, wholeNumber, text, kilos, escapeRegex, paging, sorting
+} = require('../utils/validate')
+const { parseDate } = require('../utils/dates')
 
-/**
- * @desc    Get all stock items with filtering and pagination
- * @route   GET /api/stock
- * @access  Private (Company users)
- */
-exports.getStock = async (req, res) => {
-  try {
-    const {
-      itemType,
-      search,
-      lowStock,
-      page = 1,
-      limit = 50,
-      sortBy = 'createdAt',
-      sortOrder = 'desc'
-    } = req.query
+const TYPES = ['paddy', 'rice']
+const readType = (value) => {
+  if (!TYPES.includes(value)) throw new AppError('Type must be paddy or rice')
+  return value
+}
+const readPrice = (body) => num(
+  body.pricePerKg ?? body.average_price_per_kg ?? body.price_per_kg, 'Price', { fallback: 0 })
 
-    // Build query with company filter
-    const query = {
-      ...req.companyFilter,
-      isActive: true
-    }
-
-    if (itemType) query.itemType = itemType
-    if (lowStock === 'true') query.isLowStock = true
-
-    if (search) {
-      query.name = { $regex: search, $options: 'i' }
-    }
-
-    // Build sort
-    const sort = {}
-    sort[sortBy] = sortOrder === 'desc' ? -1 : 1
-
-    // Get stock items
-    const items = await StockItem.find(query)
-      .sort(sort)
-      .limit(limit * 1)
-      .skip((page - 1) * limit)
-
-    // Get summary statistics
-    const summary = await StockItem.getStockSummary(req.companyId)
-
-    const total = await StockItem.countDocuments(query)
-    const pages = Math.ceil(total / limit)
-
-    const data = {
-      items: items.map(item => item.getDetails()),
-      summary,
-      pagination: {
-        total,
-        page: parseInt(page),
-        limit: parseInt(limit),
-        pages
-      }
-    }
-
-    return successResponse(res, 'Stock items retrieved successfully', data)
-  } catch (error) {
-    console.error('Get Stock Error:', error)
-    return errorResponse(res, 'Error retrieving stock items', 500, error.message)
-  }
+const findItem = async (id, companyFilter, session = null) => {
+  if (!isObjectId(id)) throw new AppError('Stock item not found', 404)
+  const item = await StockItem.findOne({ _id: id, ...companyFilter }).session(session)
+  if (!item) throw new AppError('Stock item not found', 404)
+  return item
 }
 
-/**
- * @desc    Get single stock item with history
- * @route   GET /api/stock/:id
- * @access  Private (Company users)
- */
-exports.getStockById = async (req, res) => {
-  try {
-    const item = await StockItem.findOne({
-      _id: req.params.id,
-      ...req.companyFilter
-    })
+// The fields are given twice: straight, as the app reads them, and under "item".
+const itemData = (item) => ({ ...item.getDetails(), item: item.getDetails() })
 
-    if (!item) {
-      return errorResponse(res, 'Stock item not found', 404)
-    }
+/** GET /api/stock (also /search, /low-stock, /updates, /type/:type) */
+exports.getStock = action('Error loading stock', async (req, res) => {
+  const q = req.query
+  const { page, limit, skip } = paging(q, 1000)
+  const query = { ...req.companyFilter, isActive: true }
+  const type = req.params.type || q.itemType || q.type
+  if (type) query.itemType = readType(type)
+  if (q.lowStock === 'true' || req.path === '/low-stock') Object.assign(query, stock.LOW_STOCK)
+  const search = q.search || q.q
+  if (search) query.name = { $regex: escapeRegex(search), $options: 'i' }
+  const updatedAfter = parseDate(q.updated_after, 'Date')
+  if (updatedAfter) query.updatedAt = { $gt: updatedAfter }
 
-    // Get transaction history (simplified - would need transaction log)
-    const history = []
+  const [items, summary, total] = await Promise.all([
+    StockItem.find(query)
+      .sort(sorting(q, ['createdAt', 'updatedAt', 'name', 'totalWeightKg'], 'createdAt')).skip(skip).limit(limit),
+    stock.summary(req.companyFilter),
+    StockItem.countDocuments(query)
+  ])
+  return successResponse(res, 'Stock items retrieved successfully', {
+    items: items.map(item => item.getDetails()),
+    summary,
+    pagination: { total, page, limit, pages: Math.ceil(total / limit) }
+  })
+})
 
-    // Get buy transactions that added this item
-    const buyTransactions = await Transaction.find({
-      'items.stockItemId': req.params.id,
-      type: 'buy',
-      ...req.companyFilter
-    })
-      .sort({ transactionDate: -1 })
-      .limit(10)
-      .select('transactionNumber transactionDate items.$ customerName')
-
-    // Get sell transactions that reduced this item
-    const sellTransactions = await Transaction.find({
-      'items.stockItemId': req.params.id,
-      type: 'sell',
-      ...req.companyFilter
-    })
-      .sort({ transactionDate: -1 })
-      .limit(10)
-      .select('transactionNumber transactionDate items.$ customerName')
-
-    // Get milling records that used this item
-    const millingRecords = await MillingRecord.find({
-      paddyItemId: req.params.id,
-      ...req.companyFilter
-    })
-      .sort({ millingDate: -1 })
-      .limit(5)
-      .select('batchNumber millingDate inputPaddyKg outputRiceKg')
-
-    // Combine and sort history
-    const allHistory = [
-      ...buyTransactions.map(t => ({
-        type: 'purchase',
-        date: t.transactionDate,
-        quantity: t.items.find(i => i.stockItemId.toString() === req.params.id)?.weightKg || 0,
-        reference: t.transactionNumber,
-        customer: t.customerName,
-        operation: 'add'
-      })),
-      ...sellTransactions.map(t => ({
-        type: 'sale',
-        date: t.transactionDate,
-        quantity: t.items.find(i => i.stockItemId.toString() === req.params.id)?.weightKg || 0,
-        reference: t.transactionNumber,
-        customer: t.customerName,
-        operation: 'subtract'
-      })),
-      ...millingRecords.map(m => ({
-        type: 'milling',
-        date: m.millingDate,
-        quantity: m.inputPaddyKg,
-        reference: m.batchNumber,
-        operation: 'subtract'
-      }))
-    ].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 20)
-
-    const data = {
-      item: item.getDetails(),
-      history: allHistory
-    }
-
-    return successResponse(res, 'Stock item retrieved successfully', data)
-  } catch (error) {
-    console.error('Get Stock Item Error:', error)
-    return errorResponse(res, 'Error retrieving stock item', 500, error.message)
-  }
-}
-
-/**
- * @desc    Get stock summary for dashboard
- * @route   GET /api/stock/summary
- * @access  Private (Company users)
- */
-exports.getStockSummary = async (req, res) => {
-  try {
-    const summary = await StockItem.getStockSummary(req.companyId)
-
-    // Get low stock items
-    const lowStockItems = await StockItem.find({
-      ...req.companyFilter,
-      isLowStock: true,
-      isActive: true
-    })
-      .select('name itemType totalWeightKg minimumStock')
-      .sort({ totalWeightKg: 1 })
-      .limit(10)
-
-    const data = {
-      ...summary,
-      lowStockItems: lowStockItems.map(item => ({
-        id: item._id,
-        name: item.name,
-        itemType: item.itemType,
-        currentStock: item.totalWeightKg,
-        minimumStock: item.minimumStock,
-        shortage: item.minimumStock - item.totalWeightKg
-      }))
-    }
-
-    return successResponse(res, 'Stock summary retrieved successfully', data)
-  } catch (error) {
-    console.error('Get Stock Summary Error:', error)
-    return errorResponse(res, 'Error retrieving stock summary', 500, error.message)
-  }
-}
-
-/**
- * @desc    Create new stock item
- * @route   POST /api/stock
- * @access  Private (Company users)
- */
-exports.createStockItem = async (req, res) => {
-  try {
-    const errors = validationResult(req)
-    if (!errors.isEmpty()) {
-      return errorResponse(res, 'Validation failed', 400, errors.array())
-    }
-
-    const {
-      name,
-      itemType,
-      totalWeightKg,
-      totalBags,
-      pricePerKg,
-      description,
-      minimumStock,
-      clientId
-    } = req.body
-
-    // Create stock item
-    const stockItem = await StockItem.create({
-      name,
-      itemType,
-      totalWeightKg,
-      totalBags,
-      pricePerKg,
-      description,
-      minimumStock: minimumStock || 10,
-      companyId: req.companyId,
-      clientId
-    })
-
-    return successResponse(res, 'Stock item created successfully', {
-      item: stockItem.getDetails()
-    }, 201)
-  } catch (error) {
-    console.error('Create Stock Item Error:', error)
-
-    // Handle duplicate name+itemType+companyId
-    if (error.code === 11000) {
-      return errorResponse(res, 'An item with this name and type already exists', 409)
-    }
-
-    return errorResponse(res, 'Error creating stock item', 500, error.message)
-  }
-}
-
-/**
- * @desc    Update stock item details
- * @route   PUT /api/stock/:id
- * @access  Private (Company users)
- */
-exports.updateStockItem = async (req, res) => {
-  try {
-    const errors = validationResult(req)
-    if (!errors.isEmpty()) {
-      return errorResponse(res, 'Validation failed', 400, errors.array())
-    }
-
-    const allowedUpdates = [
-      'name', 'pricePerKg', 'minimumStock', 'description', 'isActive'
-    ]
-
-    const updates = {}
-    allowedUpdates.forEach(field => {
-      if (req.body[field] !== undefined) {
-        updates[field] = req.body[field]
-      }
-    })
-
-    const item = await StockItem.findOneAndUpdate(
-      { _id: req.params.id, ...req.companyFilter },
-      updates,
-      { new: true, runValidators: true }
-    )
-
-    if (!item) {
-      return errorResponse(res, 'Stock item not found', 404)
-    }
-
-    return successResponse(res, 'Stock item updated successfully', {
-      item: item.getDetails()
-    })
-  } catch (error) {
-    console.error('Update Stock Item Error:', error)
-    return errorResponse(res, 'Error updating stock item', 500, error.message)
-  }
-}
-
-/**
- * @desc    Manual stock adjustment
- * @route   POST /api/stock/:id/adjust
- * @access  Private (Company users)
- */
-exports.adjustStock = async (req, res) => {
-  try {
-    const errors = validationResult(req)
-    if (!errors.isEmpty()) {
-      return errorResponse(res, 'Validation failed', 400, errors.array())
-    }
-
-    const { adjustmentType, weightKg, bags, reason, notes } = req.body
-
-    const item = await StockItem.findOne({
-      _id: req.params.id,
-      ...req.companyFilter
-    })
-
-    if (!item) {
-      return errorResponse(res, 'Stock item not found', 404)
-    }
-
-    const previousWeight = item.totalWeightKg
-    const previousBags = item.totalBags
-
-    // Perform adjustment
-    await item.updateStock(weightKg || 0, bags || 0, adjustmentType === 'subtract' ? 'subtract' : 'add')
-
-    const data = {
-      itemId: item._id,
-      itemName: item.name,
-      previousQuantity: previousWeight,
-      adjustmentQuantity: weightKg || 0,
-      newQuantity: item.totalWeightKg,
-      previousBags,
-      adjustmentBags: bags || 0,
-      newBags: item.totalBags,
-      adjustmentType,
-      reason,
-      notes
-    }
-
-    return successResponse(res, 'Stock adjusted successfully', data)
-  } catch (error) {
-    console.error('Stock Adjustment Error:', error)
-    return errorResponse(res, 'Error adjusting stock', 500, error.message)
-  }
-}
-
-/**
- * @desc    Get items available for sale
- * @route   GET /api/stock/for-sale
- * @access  Private (Company users)
- */
-exports.getItemsForSale = async (req, res) => {
-  try {
-    const { itemType } = req.query
-
-    const query = {
-      ...req.companyFilter,
-      isActive: true,
-      totalWeightKg: { $gt: 0 }
-    }
-
-    if (itemType) query.itemType = itemType
-
-    const items = await StockItem.find(query)
-      .select('name itemType totalWeightKg totalBags pricePerKg')
-      .sort({ name: 1 })
-
-    const data = items.map(item => ({
+/** GET /api/stock/summary */
+exports.getStockSummary = action('Error loading stock summary', async (req, res) => {
+  const [summary, low] = await Promise.all([
+    stock.summary(req.companyFilter),
+    StockItem.find({ ...req.companyFilter, isActive: true, ...stock.LOW_STOCK }).sort({ totalWeightKg: 1 }).limit(10)
+  ])
+  return successResponse(res, 'Stock summary retrieved successfully', {
+    ...summary,
+    lowStockItems: low.map(item => ({
       id: item._id,
       name: item.name,
       itemType: item.itemType,
-      availableKg: item.totalWeightKg,
-      availableBags: item.totalBags,
-      pricePerKg: item.pricePerKg
+      currentStock: item.totalWeightKg,
+      minimumStock: item.minimumStock,
+      shortage: kilos(item.minimumStock - item.totalWeightKg)
     }))
+  })
+})
 
-    return successResponse(res, 'Available items for sale retrieved successfully', data)
-  } catch (error) {
-    console.error('Get For Sale Items Error:', error)
-    return errorResponse(res, 'Error retrieving items for sale', 500, error.message)
-  }
+const available = (req, itemType) => StockItem.find({
+  ...req.companyFilter, isActive: true, totalWeightKg: { $gt: 0 }, ...(itemType ? { itemType } : {})
+}).sort({ name: 1 })
+
+/** GET /api/stock/for-sale */
+exports.getItemsForSale = action('Error loading items for sale', async (req, res) => {
+  const items = await available(req, req.query.itemType && readType(req.query.itemType))
+  return successResponse(res, 'Available items for sale retrieved successfully', items.map(item => ({
+    id: item._id,
+    name: item.name,
+    itemType: item.itemType,
+    availableKg: item.totalWeightKg,
+    availableBags: item.totalBags,
+    pricePerKg: item.pricePerKg
+  })))
+})
+
+/** GET /api/stock/paddy-for-milling */
+exports.getPaddyForMilling = action('Error loading paddy', async (req, res) => {
+  const items = await available(req, 'paddy')
+  return successResponse(res, 'Paddy items for milling retrieved successfully', items.map(item => ({
+    id: item._id, name: item.name, availableKg: item.totalWeightKg, availableBags: item.totalBags
+  })))
+})
+
+const history = async (item, companyFilter) => {
+  const bills = { ...companyFilter, 'items.stockItemId': item._id, status: { $ne: 'cancelled' } }
+  const [transactions, usedInMilling, madeByMilling, byHand] = await Promise.all([
+    Transaction.find(bills).sort({ transactionDate: -1 }).limit(20)
+      .select('transactionNumber transactionDate type items customerName').lean(),
+    MillingRecord.find({ ...companyFilter, paddyItemId: item._id }).sort({ millingDate: -1 }).limit(20).lean(),
+    MillingRecord.find({ ...companyFilter, $or: [{ riceItemId: item._id }, { brokenRiceItemId: item._id }] })
+      .sort({ millingDate: -1 }).limit(20).lean(),
+    StockAdjustment.find({ ...companyFilter, stockItemId: item._id }).sort({ createdAt: -1 }).limit(20).lean()
+  ])
+  const mine = (id) => String(id) === String(item._id)
+  return [
+    ...transactions.map(t => ({
+      type: t.type === 'buy' ? 'purchase' : 'sale',
+      date: t.transactionDate,
+      quantity: kilos(t.items.filter(i => mine(i.stockItemId)).reduce((sum, i) => sum + i.weightKg, 0)),
+      reference: t.transactionNumber,
+      customer: t.customerName,
+      operation: t.type === 'buy' ? 'add' : 'subtract'
+    })),
+    ...usedInMilling.map(m => ({
+      type: 'milling', date: m.millingDate, quantity: m.inputPaddyKg, reference: m.batchNumber, operation: 'subtract'
+    })),
+    ...madeByMilling.map(m => ({
+      type: 'milling',
+      date: m.millingDate,
+      quantity: kilos((mine(m.riceItemId) ? m.outputRiceKg : 0) + (mine(m.brokenRiceItemId) ? m.brokenRiceKg : 0)),
+      reference: m.batchNumber,
+      operation: 'add'
+    })),
+    ...byHand.map(a => ({
+      type: 'adjustment',
+      date: a.createdAt,
+      quantity: kilos(Math.abs(a.newKg - a.previousKg)),
+      reference: a.reason || 'Changed by hand',
+      operation: a.newKg >= a.previousKg ? 'add' : 'subtract'
+    }))
+  ].sort((a, b) => b.date - a.date).slice(0, 20)
 }
+
+/** GET /api/stock/:id */
+exports.getStockById = action('Error loading stock item', async (req, res) => {
+  const item = await findItem(req.params.id, req.companyFilter)
+  return successResponse(res, 'Stock item retrieved successfully', {
+    ...itemData(item), history: await history(item, req.companyFilter)
+  })
+})
+
+/** GET /api/stock/:id/movements */
+exports.getMovements = action('Error loading stock history', async (req, res) => {
+  const item = await findItem(req.params.id, req.companyFilter)
+  return successResponse(res, 'Stock history retrieved', { movements: await history(item, req.companyFilter) })
+})
+
+/** POST /api/stock */
+exports.createStockItem = action('Error creating stock item', async (req, res) => {
+  const b = req.body
+  const name = text(b.name ?? b.variety, 'Name', { max: 100, required: true })
+  const itemType = readType(b.itemType ?? b.type)
+  const same = await StockItem.findOne({ name, itemType, companyId: req.companyId })
+    .collation({ locale: 'en', strength: 2 })
+  if (same) throw new AppError('An item with this name and type already exists', 409)
+
+  const price = readPrice(b)
+  const item = await StockItem.create({
+    name,
+    itemType,
+    totalWeightKg: kilos(num(b.totalWeightKg ?? b.current_quantity, 'Weight', { fallback: 0 })),
+    totalBags: wholeNumber(b.totalBags ?? b.current_bags, 'Bags'),
+    pricePerKg: price,
+    avgPurchasePrice: price || undefined,
+    minimumStock: num(b.minimumStock ?? b.minimum_stock, 'Minimum stock', { fallback: 10 }),
+    description: text(b.description, 'Description', { max: 500 }),
+    companyId: req.companyId
+  })
+  return successResponse(res, 'Stock item created successfully', itemData(item), 201)
+})
+
+/** PUT /api/stock/:id: details only. Weight changes go through adjust. */
+exports.updateStockItem = action('Error updating stock item', async (req, res) => {
+  const b = req.body
+  const item = await findItem(req.params.id, req.companyFilter)
+  const name = text(b.name ?? b.variety, 'Name', { max: 100 })
+  if (name) item.name = name
+  if (b.pricePerKg !== undefined) item.pricePerKg = num(b.pricePerKg, 'Price')
+  const minimum = b.minimumStock ?? b.minimum_stock
+  if (minimum !== undefined && minimum !== null) item.minimumStock = num(minimum, 'Minimum stock')
+  if (b.description !== undefined) item.description = text(b.description, 'Description', { max: 500 })
+  await item.save()
+  return successResponse(res, 'Stock item updated successfully', itemData(item))
+})
+
+/** DELETE /api/stock/:id: hidden, not erased, and only when it is empty */
+exports.deleteStockItem = action('Error deleting stock item', async (req, res) => {
+  await unitOfWork(async (session) => {
+    const item = await findItem(req.params.id, req.companyFilter, session)
+    if (item.totalWeightKg > 0) {
+      throw new AppError(`${item.name} still has ${item.totalWeightKg} kg in stock. Set it to 0 first.`, 409)
+    }
+    item.isActive = false
+    await item.save({ session })
+  })
+  return successResponse(res, 'Stock item deleted successfully')
+})
+
+/** Change stock by hand and keep a record of it. change(item, session) does the work. */
+const byHand = async (req, find, change) => {
+  const b = req.body
+  const reason = text(b.reason ?? b.notes, 'Reason', { max: 300 })
+  const clientId = text(b.clientId ?? b.transaction_id, 'Id', { max: 100 })
+  return unitOfWork(async (session) => {
+    if (clientId) {
+      const done = await StockAdjustment.findOne({ companyId: req.companyId, clientId }).session(session)
+      if (done) return { item: await findItem(done.stockItemId, req.companyFilter, session), log: done }
+    }
+    let item = await find(session)
+    const before = { kg: item.totalWeightKg, bags: item.totalBags }
+    item = await change(item, session) || item
+    const [log] = await StockAdjustment.create([{
+      companyId: req.companyId,
+      stockItemId: item._id,
+      itemName: item.name,
+      previousKg: before.kg,
+      newKg: item.totalWeightKg,
+      previousBags: before.bags,
+      newBags: item.totalBags,
+      reason,
+      adjustedBy: req.user.id,
+      clientId
+    }], { session })
+    return { item, log }
+  })
+}
+
+const adjusted = (res, { item, log }) => successResponse(res, 'Stock adjusted successfully', {
+  ...itemData(item),
+  itemId: item._id,
+  itemName: item.name,
+  previousQuantity: log.previousKg,
+  newQuantity: log.newKg,
+  previousBags: log.previousBags,
+  newBags: log.newBags
+})
 
 /**
- * @desc    Get paddy items for milling
- * @route   GET /api/stock/paddy-for-milling
- * @access  Private (Company users)
+ * POST /api/stock/:id/adjust
+ * adjustmentType "add" or "subtract" with weightKg and bags, or "set" with the
+ * counted newWeightKg and newBags.
  */
-exports.getPaddyForMilling = async (req, res) => {
-  try {
-    const items = await StockItem.find({
-      ...req.companyFilter,
-      itemType: 'paddy',
-      isActive: true,
-      totalWeightKg: { $gt: 0 }
-    })
-      .select('name totalWeightKg totalBags')
-      .sort({ name: 1 })
+exports.adjustStock = action('Error adjusting stock', async (req, res) => {
+  const b = req.body
+  const type = b.adjustmentType
+  if (!['add', 'subtract', 'set'].includes(type)) throw new AppError('Adjustment must be add, subtract or set')
+  const find = (session) => findItem(req.params.id, req.companyFilter, session)
 
-    const data = items.map(item => ({
-      id: item._id,
-      name: item.name,
-      availableKg: item.totalWeightKg,
-      availableBags: item.totalBags
+  if (type === 'set') {
+    const newKg = kilos(num(b.newWeightKg, 'New weight'))
+    const newBags = wholeNumber(b.newBags, 'New bags')
+    return adjusted(res, await byHand(req, find, (item, session) => {
+      item.totalWeightKg = newKg
+      item.totalBags = newBags
+      return item.save({ session })
     }))
-
-    return successResponse(res, 'Paddy items for milling retrieved successfully', data)
-  } catch (error) {
-    console.error('Get Paddy For Milling Error:', error)
-    return errorResponse(res, 'Error retrieving paddy items for milling', 500, error.message)
   }
-}
+
+  const weightKg = kilos(num(b.weightKg, 'Weight', { fallback: 0 }))
+  const bags = wholeNumber(b.bags, 'Bags')
+  if (weightKg === 0 && bags === 0) throw new AppError('Enter a weight or a number of bags')
+  return adjusted(res, await byHand(req, find, async (item, session) => {
+    if (type === 'add') return stock.putIn(item, { weightKg, bags, costPerKg: stock.costOf(item) }, session)
+    if (bags > item.totalBags) throw new AppError(`Only ${item.totalBags} bags of ${item.name} are in stock`)
+    await stock.takeOut(item, { weightKg, bags }, session)
+    return item
+  }))
+})
+
 /**
- * @desc    Sync multiple stock items from client
- * @route   POST /api/stock/sync
- * @access  Private (Company users)
+ * POST /api/stock/add-stock: stock that came in without a purchase bill, such
+ * as the opening stock. By item_id, or by name and type (made when new).
  */
-exports.syncStock = async (req, res) => {
-  try {
-    const { items } = req.body
-    if (!items || !Array.isArray(items)) {
-      return errorResponse(res, 'Items array is required', 400)
-    }
+exports.addStock = action('Error adding stock', async (req, res) => {
+  const b = req.body
+  const weightKg = kilos(positive(b.weightKg ?? b.quantity, 'Weight'))
+  const bags = wholeNumber(b.bags, 'Bags')
+  const price = readPrice(b)
+  const id = b.item_id || b.itemId
+  const name = id ? null : text(b.name ?? b.variety, 'Name', { max: 100, required: true })
+  const itemType = id ? null : readType(b.itemType ?? b.type)
 
-    const synced = []
-    const errors = []
-
-    for (const itemData of items) {
-      try {
-        const name = itemData.variety || itemData.name || itemData.itemName || 'Unknown'
-        const itemType = itemData.type || itemData.itemType || itemData.item_type || 'paddy'
-
-        // Try to find existing item by variety and type for this company
-        // Aggregation logic: Combine stock if variety/type matches
-        let item = await StockItem.findOne({
-          name,
-          itemType,
-          companyId: req.companyId
-        })
-
-        if (item) {
-          // Update existing item - combine quantities
-          item.totalWeightKg = (item.totalWeightKg || 0) + (itemData.current_quantity || 0)
-          item.totalBags = (item.totalBags || 0) + (itemData.current_bags || 0)
-
-          // Update average price if provided
-          if (itemData.average_price_per_kg) {
-            await item.updateAvgPurchasePrice(
-              itemData.average_price_per_kg,
-              itemData.current_quantity || 0
-            )
-          } else {
-            await item.save()
-          }
-        } else {
-          // Create new item
-          item = await StockItem.create({
-            name: itemData.variety || itemData.name,
-            itemType: itemData.type || itemData.itemType,
-            totalWeightKg: itemData.current_quantity || 0,
-            totalBags: itemData.current_bags || 0,
-            pricePerKg: itemData.average_price_per_kg || itemData.price_per_kg || 0,
-            avgPurchasePrice: itemData.average_price_per_kg || itemData.price_per_kg || 0,
-            description: itemData.description,
-            companyId: req.companyId,
-            clientId: itemData.local_id || itemData.id
-          })
-        }
-        synced.push(item)
-      } catch (err) {
-        console.error(`Error syncing stock item ${itemData.variety}:`, err)
-        errors.push({ variety: itemData.variety, error: err.message })
-      }
-    }
-
-    return successResponse(res, 'Stock sync completed', { synced, errors })
-  } catch (error) {
-    console.error('Stock Sync Error:', error)
-    return errorResponse(res, 'Error syncing stock', 500, error.message)
-  }
-}
+  const result = await byHand(req, async (session) => {
+    if (id) return findItem(id, req.companyFilter, session)
+    const found = await StockItem.findOne({ name, itemType, companyId: req.companyId })
+      .collation({ locale: 'en', strength: 2 }).session(session)
+    if (found) return found
+    const [made] = await StockItem.create([{ name, itemType, companyId: req.companyId, pricePerKg: price }], { session })
+    return made
+  }, (item, session) => stock.putIn(item, { weightKg, bags, costPerKg: price || stock.costOf(item) }, session))
+  return adjusted(res, result)
+})

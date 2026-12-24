@@ -167,25 +167,12 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
           icon: const Icon(Icons.more_vert, color: Colors.white),
           onSelected: (value) {
             switch (value) {
-              case 'export':
-                _exportCompanies();
-                break;
               case 'refresh':
                 context.read<AdminCubit>().refreshCompanies();
                 break;
             }
           },
           itemBuilder: (context) => [
-            const PopupMenuItem(
-              value: 'export',
-              child: Row(
-                children: [
-                  Icon(Icons.download, size: 20),
-                  SizedBox(width: 12),
-                  Text('Export List'),
-                ],
-              ),
-            ),
             const PopupMenuItem(
               value: 'refresh',
               child: Row(
@@ -596,6 +583,11 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
     });
   }
 
+  void _sortBy(CompanySort sort) {
+    Navigator.pop(context);
+    context.read<AdminCubit>().sortCompanies(sort);
+  }
+
   void _showSortOptions() {
     showModalBottomSheet(
       context: context,
@@ -629,12 +621,10 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            _buildSortTile(Icons.sort_by_alpha, 'Name (A-Z)',
-                () => Navigator.pop(context)),
-            _buildSortTile(Icons.access_time, 'Recently Added',
-                () => Navigator.pop(context)),
+            _buildSortTile(Icons.sort_by_alpha, 'Name (A-Z)', () => _sortBy(CompanySort.name)),
+            _buildSortTile(Icons.access_time, 'Recently Added', () => _sortBy(CompanySort.newest)),
             _buildSortTile(
-                Icons.circle_outlined, 'Status', () => Navigator.pop(context)),
+                Icons.circle_outlined, 'Status', () => _sortBy(CompanySort.status)),
           ],
         ),
       ),
@@ -672,12 +662,6 @@ class _CompaniesScreenState extends State<CompaniesScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  void _exportCompanies() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Exporting companies list...')),
     );
   }
 

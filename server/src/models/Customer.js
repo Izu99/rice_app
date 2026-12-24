@@ -25,7 +25,7 @@ const CustomerSchema = new mongoose.Schema({
     validate: {
       validator: function (v) {
         if (!v) return true // Optional field
-        return /^\w+([-.]?\w+)*@\w+([-.]?\w+)*(\.\w{2,3})+$/.test(v)
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
       },
       message: 'Please enter a valid email'
     }
@@ -77,6 +77,7 @@ const CustomerSchema = new mongoose.Schema({
     default: 0,
     min: [0, 'Total sell amount cannot be negative']
   },
+  // Not used: what is owed is worked out from unpaid bills (customerService).
   balance: {
     type: Number,
     default: 0
@@ -118,44 +119,5 @@ CustomerSchema.virtual('totalTransactions').get(function () {
 // Ensure virtual fields are serialized
 CustomerSchema.set('toJSON', { virtuals: true })
 CustomerSchema.set('toObject', { virtuals: true })
-
-// Pre-save middleware to calculate balance
-CustomerSchema.pre('save', function (next) {
-  this.balance = this.totalSellAmount - this.totalBuyAmount
-  next()
-})
-
-// Method to update buy amount
-CustomerSchema.methods.updateBuyAmount = async function (amount) {
-  this.totalBuyAmount += amount
-  return this.save()
-}
-
-// Method to update sell amount
-CustomerSchema.methods.updateSellAmount = async function (amount) {
-  this.totalSellAmount += amount
-  return this.save()
-}
-
-// Method to get customer summary
-CustomerSchema.methods.getSummary = function () {
-  return {
-    id: this._id,
-    name: this.name,
-    phone: this.phone,
-    secondary_phone: this.secondaryPhone,
-    email: this.email,
-    address: this.address,
-    city: this.city,
-    nic: this.nic,
-    notes: this.notes,
-    customerType: this.customerType,
-    totalBuyAmount: this.totalBuyAmount,
-    totalSellAmount: this.totalSellAmount,
-    balance: this.balance,
-    totalTransactions: this.totalTransactions,
-    isActive: this.isActive
-  }
-}
 
 module.exports = mongoose.model('Customer', CustomerSchema)

@@ -29,7 +29,7 @@ class StockRepositoryImpl implements StockRepository {
       } else if (e is NetworkException) {
         return const Left(NetworkFailure(message: 'No internet connection'));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -44,7 +44,7 @@ class StockRepositoryImpl implements StockRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -59,7 +59,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -73,7 +73,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -89,7 +89,7 @@ class StockRepositoryImpl implements StockRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -105,7 +105,7 @@ class StockRepositoryImpl implements StockRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -116,23 +116,16 @@ class StockRepositoryImpl implements StockRepository {
     required int bags,
     required String transactionId,
   }) async {
-    // This operation should be atomic on server but here we probably just rely on transaction flows usually.
-    // However, for manual add/deduct:
-    // We can fetch, update, save.
     try {
-      final item = await remoteDataSource.getStockItemById(itemId);
-      final updatedItem = item.copyWith(
-        currentQuantity: item.currentQuantity + quantity,
-        currentBags: item.currentBags + bags,
-        updatedAt: DateTime.now(),
+      final item = await remoteDataSource.addStock(
+        itemId: itemId,
+        quantity: quantity,
+        bags: bags,
+        transactionId: transactionId,
       );
-      final result = await remoteDataSource.updateStockItem(updatedItem);
-      return Right(result.toEntity());
+      return Right(item.toEntity());
     } catch (e) {
-      if (e is ServerException) {
-        return Left(ServerFailure(message: e.message, code: e.statusCode));
-      }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -144,22 +137,18 @@ class StockRepositoryImpl implements StockRepository {
     required String transactionId,
   }) async {
     try {
-      final item = await remoteDataSource.getStockItemById(itemId);
-      if (item.currentQuantity < quantity) {
-        return const Left(ValidationFailure(message: 'Insufficient stock'));
-      }
-      final updatedItem = item.copyWith(
-        currentQuantity: item.currentQuantity - quantity,
-        currentBags: item.currentBags - bags,
-        updatedAt: DateTime.now(),
+      final item = await remoteDataSource.adjustStock(
+        itemId,
+        {
+          'adjustmentType': 'subtract',
+          'weightKg': quantity,
+          'bags': bags,
+          'clientId': transactionId,
+        },
       );
-      final result = await remoteDataSource.updateStockItem(updatedItem);
-      return Right(result.toEntity());
+      return Right(item.toEntity());
     } catch (e) {
-      if (e is ServerException) {
-        return Left(ServerFailure(message: e.message, code: e.statusCode));
-      }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -174,7 +163,7 @@ class StockRepositoryImpl implements StockRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -192,7 +181,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -208,7 +197,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -246,7 +235,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -266,6 +255,7 @@ class StockRepositoryImpl implements StockRepository {
     required DateTime millingDate,
     double? outputRiceKg,
     int? outputRiceBags,
+    double? brokenRiceKg,
     String? outputRiceName,
     String? status,
     String? clientId,
@@ -279,6 +269,7 @@ class StockRepositoryImpl implements StockRepository {
         millingDate: millingDate,
         outputRiceKg: outputRiceKg,
         outputRiceBags: outputRiceBags,
+        brokenRiceKg: brokenRiceKg,
         outputRiceName: outputRiceName,
         status: status,
         clientId: clientId,
@@ -295,7 +286,7 @@ class StockRepositoryImpl implements StockRepository {
       } else if (e is ValidationException) {
         return Left(ValidationFailure(message: e.message));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -329,7 +320,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -352,7 +343,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -387,7 +378,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -407,7 +398,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -425,7 +416,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -443,7 +434,7 @@ class StockRepositoryImpl implements StockRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -455,19 +446,18 @@ class StockRepositoryImpl implements StockRepository {
     required String reason,
   }) async {
     try {
-      final item = await remoteDataSource.getStockItemById(itemId);
-      final updatedItem = item.copyWith(
-        currentQuantity: newQuantity,
-        currentBags: newBags,
-        updatedAt: DateTime.now(),
+      final item = await remoteDataSource.adjustStock(
+        itemId,
+        {
+          'adjustmentType': 'set',
+          'newWeightKg': newQuantity,
+          'newBags': newBags,
+          'reason': reason,
+        },
       );
-      final result = await remoteDataSource.updateStockItem(updatedItem);
-      return Right(result.toEntity());
+      return Right(item.toEntity());
     } catch (e) {
-      if (e is ServerException) {
-        return Left(ServerFailure(message: e.message, code: e.statusCode));
-      }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 }

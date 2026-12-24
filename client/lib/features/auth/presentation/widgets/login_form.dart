@@ -117,10 +117,7 @@ class LoginForm extends StatelessWidget {
       ),
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return 'මුරපදය අවශ්‍යයි';
-        }
-        if (value.length < 6) {
-          return 'මුරපදය අවම වශයෙන් අක්ෂර 6ක් විය යුතුය';
+          return SiStrings.passwordRequired;
         }
         return null;
       },

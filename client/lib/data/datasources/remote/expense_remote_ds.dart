@@ -1,5 +1,6 @@
 import '../../../core/network/api_service.dart';
 import '../../../core/constants/api_endpoints.dart';
+import '../../../core/errors/exceptions.dart';
 import '../../models/expense_model.dart';
 
 abstract class ExpenseRemoteDataSource {
@@ -32,8 +33,8 @@ class ExpenseRemoteDataSourceImpl implements ExpenseRemoteDataSource {
     final queryParams = {
       'page': page.toString(),
       if (category != null) 'category': category,
-      if (startDate != null) 'startDate': startDate.toIso8601String(),
-      if (endDate != null) 'endDate': endDate.toIso8601String(),
+      if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+      if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
     };
 
     final result = await apiService.get(
@@ -42,7 +43,7 @@ class ExpenseRemoteDataSourceImpl implements ExpenseRemoteDataSource {
     );
 
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw ServerException(message: failure.message),
       (response) {
         final List<dynamic> list = response.data['expenses'] ?? [];
         return list.map((json) => ExpenseModel.fromJson(json)).toList();
@@ -58,7 +59,7 @@ class ExpenseRemoteDataSourceImpl implements ExpenseRemoteDataSource {
     );
 
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw ServerException(message: failure.message),
       (response) => ExpenseModel.fromJson(response.data['expense']),
     );
   }
@@ -69,8 +70,8 @@ class ExpenseRemoteDataSourceImpl implements ExpenseRemoteDataSource {
     DateTime? endDate,
   }) async {
     final queryParams = {
-      if (startDate != null) 'startDate': startDate.toIso8601String(),
-      if (endDate != null) 'endDate': endDate.toIso8601String(),
+      if (startDate != null) 'startDate': startDate.toUtc().toIso8601String(),
+      if (endDate != null) 'endDate': endDate.toUtc().toIso8601String(),
     };
 
     final result = await apiService.get(
@@ -79,7 +80,7 @@ class ExpenseRemoteDataSourceImpl implements ExpenseRemoteDataSource {
     );
 
     return result.fold(
-      (failure) => throw Exception(failure.message),
+      (failure) => throw ServerException(message: failure.message),
       (response) => response.data,
     );
   }
@@ -87,6 +88,9 @@ class ExpenseRemoteDataSourceImpl implements ExpenseRemoteDataSource {
   @override
   Future<bool> deleteExpense(String id) async {
     final result = await apiService.delete('${ApiEndpoints.expenses}/$id');
-    return result.isRight();
+    return result.fold(
+      (failure) => throw ServerException(message: failure.message),
+      (_) => true,
+    );
   }
 }

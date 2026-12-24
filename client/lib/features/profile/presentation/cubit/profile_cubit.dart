@@ -10,10 +10,7 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   ProfileCubit({required AuthRepository authRepository})
       : _authRepository = authRepository,
-        super(ProfileState.initial()) {
-    // Set initial language
-    SiStrings.setLanguage(state.language);
-  }
+        super(ProfileState(language: SiStrings.code));
 
   Future<void> loadProfile() async {
     emit(state.copyWith(status: ProfileStatus.loading, clearError: true));
@@ -38,6 +35,7 @@ class ProfileCubit extends Cubit<ProfileState> {
           user: user,
           company: company,
           lastSyncTime: lastSync,
+          language: SiStrings.code,
         ));
       },
     );
@@ -147,12 +145,6 @@ class ProfileCubit extends Cubit<ProfileState> {
         ));
       },
     );
-  }
-
-  Future<void> logout() async {
-    emit(state.copyWith(status: ProfileStatus.loading));
-    await _authRepository.logout();
-    emit(state.copyWith(status: ProfileStatus.initial, clearUser: true));
   }
 
   void reset() {

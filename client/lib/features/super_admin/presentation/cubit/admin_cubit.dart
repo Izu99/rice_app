@@ -6,7 +6,10 @@ import '../../../../domain/repositories/admin_repository.dart';
 import '../../../../core/utils/logger_utils.dart';
 import 'admin_state.dart';
 
+enum CompanySort { name, newest, status }
+
 class AdminCubit extends Cubit<AdminState> {
+  CompanySort _sort = CompanySort.newest;
   final AdminRepository _adminRepository;
 
   AdminCubit({required AdminRepository adminRepository})
@@ -89,6 +92,11 @@ class AdminCubit extends Cubit<AdminState> {
     ));
   }
 
+  void sortCompanies(CompanySort sort) {
+    _sort = sort;
+    filterCompanies(state.currentFilter);
+  }
+
   /// Search companies
   void searchCompanies(String query) {
     final filtered =
@@ -137,7 +145,15 @@ class AdminCubit extends Cubit<AdminState> {
       }).toList();
     }
 
-    return filtered;
+    int byName(CompanyModel a, CompanyModel b) =>
+        a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    return [...filtered]..sort((a, b) => switch (_sort) {
+          CompanySort.name => byName(a, b),
+          CompanySort.newest => b.createdAt.compareTo(a.createdAt),
+          CompanySort.status => a.status.index != b.status.index
+              ? a.status.index - b.status.index
+              : byName(a, b),
+        });
   }
 
   /// Select a company for viewing/editing

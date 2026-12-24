@@ -12,50 +12,14 @@ class AuthGuard {
   AuthGuard({required AuthRepository authRepository})
       : _authRepository = authRepository;
 
-  /// Check if user is authenticated
-  Future<bool> isAuthenticated() async {
-    try {
-      debugPrint('>>> [AUTH GUARD] checking isLoggedIn...');
-      final result = await _authRepository.isLoggedIn();
-      final value = result.fold((l) => false, (r) => r);
-      debugPrint('>>> [AUTH GUARD] isLoggedIn result=$value');
-      return value;
-    } catch (e, st) {
-      debugPrint('>>> [AUTH GUARD] isAuthenticated ERROR: $e\n$st');
-      return false;
-    }
-  }
+  Future<bool> isAuthenticated() async =>
+      (await _authRepository.isLoggedIn()).fold((_) => false, (ok) => ok);
 
-  /// Check if user is global admin
-  Future<bool> isAdmin() async {
-    try {
-      final result = await _authRepository.getCurrentUser();
-      return result.fold((l) => false, (r) => r.role == UserRole.admin);
-    } catch (e) {
-      return false;
-    }
-  }
+  /// From the phone's own copy: screens must open without waiting for the
+  /// network. The server checks the role again for every request.
+  UserRole? get role => _authRepository.cachedUser?.role;
 
-  /// Check if user is company user
-  Future<bool> isCompany() async {
-    try {
-      final result = await _authRepository.getCurrentUser();
-      return result.fold((l) => false,
-          (r) => r.role == UserRole.company || r.role == UserRole.admin);
-    } catch (e) {
-      return false;
-    }
-  }
-
-  /// Get user role
-  Future<UserRole?> getUserRole() async {
-    try {
-      final result = await _authRepository.getCurrentUser();
-      return result.fold((l) => null, (r) => r.role);
-    } catch (e) {
-      return null;
-    }
-  }
+  bool get isAdmin => role == UserRole.admin;
 }
 
 /// GoRouter redirect function for authentication
@@ -64,10 +28,7 @@ FutureOr<String?> authRedirect(
   GoRouterState state,
   AuthGuard authGuard,
 ) async {
-  debugPrint('>>> [ROUTER] redirect called for: ${state.matchedLocation}');
   final isLoggedIn = await authGuard.isAuthenticated();
-  debugPrint(
-      '>>> [ROUTER] isLoggedIn=$isLoggedIn for ${state.matchedLocation}');
   final isLoggingIn = state.matchedLocation == RouteNames.login;
   final isSplash = state.matchedLocation == RouteNames.splash;
 
@@ -76,8 +37,11 @@ FutureOr<String?> authRedirect(
     RouteNames.splash,
     RouteNames.login,
     RouteNames.register,
-    RouteNames.forgotPassword,
-    RouteNames.resetPassword,
+    // Readable before there is an account
+    RouteNames.termsConditions,
+    RouteNames.privacyPolicy,
+    RouteNames.about,
+    RouteNames.dataDeletion,
   ];
 
   final isPublicRoute = publicRoutes.contains(state.matchedLocation);
@@ -89,8 +53,7 @@ FutureOr<String?> authRedirect(
 
   // If logged in and trying to access login page
   if (isLoggedIn && isLoggingIn) {
-    final role = await authGuard.getUserRole();
-    if (role == UserRole.admin) {
+    if (authGuard.isAdmin) {
       return RouteNames.adminDashboard;
     }
     return RouteNames.home;
@@ -98,8 +61,7 @@ FutureOr<String?> authRedirect(
 
   // If on splash and logged in, redirect to appropriate dashboard
   if (isSplash && isLoggedIn) {
-    final role = await authGuard.getUserRole();
-    if (role == UserRole.admin) {
+    if (authGuard.isAdmin) {
       return RouteNames.adminDashboard;
     }
     return RouteNames.home;
@@ -114,7 +76,7 @@ FutureOr<String?> adminRedirect(
   GoRouterState state,
   AuthGuard authGuard,
 ) async {
-  final isAdmin = await authGuard.isAdmin();
+  final isAdmin = authGuard.isAdmin;
 
   // Check if trying to access admin routes
   if (state.matchedLocation.startsWith('/admin')) {

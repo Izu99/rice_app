@@ -109,7 +109,13 @@ class _HomeScreenState extends State<HomeScreen>
     return BlocBuilder<ProfileCubit, ProfileState>(
       buildWhen: (p, c) => p.language != c.language,
       builder: (context, profileState) {
-        return BlocBuilder<DashboardCubit, DashboardState>(
+        return BlocConsumer<DashboardCubit, DashboardState>(
+          listenWhen: (p, c) => !p.hasError && c.hasError,
+          listener: (context, state) =>
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(state.errorMessage ?? ''),
+            backgroundColor: AppColors.error,
+          )),
           builder: (context, state) {
             return Scaffold(
               backgroundColor: const Color(0xFFF4F6FA),
@@ -241,10 +247,6 @@ class _HomeScreenState extends State<HomeScreen>
       actions: [
         // Language toggle
         _buildLanguageToggle(context, profileState),
-        IconButton(
-          icon: const Icon(Icons.notifications_outlined, color: Colors.white),
-          onPressed: () {},
-        ),
         // Profile avatar
         _buildProfileAvatar(context),
       ],
@@ -513,14 +515,16 @@ class _HomeScreenState extends State<HomeScreen>
                                 color: Colors.white54,
                                 backgroundColor: Colors.white24),
                           )
-                        : Text(
-                            state.formattedTodayProfit,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              state.formattedTodayProfit,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            )),
                   ],
                 ),
               ),
@@ -528,7 +532,8 @@ class _HomeScreenState extends State<HomeScreen>
               Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  onTap: () => context.read<DashboardCubit>().syncData(),
+                  onTap: () =>
+                      context.read<DashboardCubit>().refreshDashboard(),
                   borderRadius: BorderRadius.circular(16),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -545,17 +550,15 @@ class _HomeScreenState extends State<HomeScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          state.status == DashboardStatus.loading
-                              ? Icons.sync_rounded
-                              : Icons.cloud_done_rounded,
+                          state.hasError
+                              ? Icons.cloud_off_rounded
+                              : Icons.sync_rounded,
                           color: Colors.white,
                           size: 22,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          state.pendingSyncCount > 0
-                              ? SiStrings.pendingCount(state.pendingSyncCount)
-                              : 'Synced',
+                          SiStrings.refresh,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 10,
@@ -773,7 +776,7 @@ class _HomeScreenState extends State<HomeScreen>
           assetImage: 'assets/icons/daily-report.png',
           label: SiStrings.dailyReport,
           color: const Color(0xFF009688),
-          onTap: () => context.pushNamed('reports'),
+          onTap: () => context.pushNamed('dailyReport'),
         ),
         _GridItem(
           icon: Icons.add_box_rounded,
@@ -972,7 +975,7 @@ class _HomeScreenState extends State<HomeScreen>
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          '${state.lowStockCount} items are low on stock',
+                          SiStrings.lowStockItems(state.lowStockCount),
                           style: const TextStyle(
                             color: AppColors.warningDark,
                             fontSize: 12,
@@ -989,7 +992,7 @@ class _HomeScreenState extends State<HomeScreen>
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
-                          'FIX NOW',
+                          'FIX',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 10,

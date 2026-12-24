@@ -127,7 +127,7 @@ Future<void> _initCore() async {
   sl.registerLazySingleton<ApiService>(
     () => ApiService(
       networkInfo: sl<NetworkInfo>(),
-      prefs: sl<SharedPreferences>(),
+      tokens: sl<TokenStorage>(),
     ),
   );
 }
@@ -185,10 +185,8 @@ void _initRepositories() {
 
   sl.registerLazySingleton<ReportRepository>(
     () => ReportRepositoryImpl(
-      transactionRemoteDataSource: sl<TransactionRemoteDataSource>(),
-      stockRemoteDataSource: sl<StockRemoteDataSource>(),
-      customerRemoteDataSource: sl<CustomerRemoteDataSource>(),
-      networkInfo: sl<NetworkInfo>(),
+      apiService: sl<ApiService>(),
+      customerRepository: sl<CustomerRepository>(),
     ),
   );
 

@@ -70,8 +70,8 @@ class ReportModel extends Equatable {
       type: _parseReportType(json['type']),
       category: _parseReportCategory(json['category']),
       title: json['title'] ?? '',
-      startDate: DateTime.parse(json['start_date'].toString()),
-      endDate: DateTime.parse(json['end_date'].toString()),
+      startDate: DateTime.parse(json['start_date'].toString()).toLocal(),
+      endDate: DateTime.parse(json['end_date'].toString()).toLocal(),
       companyId: json['company_id']?.toString() ?? '',
       generatedById: json['generated_by_id']?.toString() ?? '',
       summary: ReportSummary.fromJson(json['summary'] ?? {}),
@@ -82,7 +82,7 @@ class ReportModel extends Equatable {
       pdfUrl: json['pdf_url'],
       excelUrl: json['excel_url'],
       generatedAt: json['generated_at'] != null
-          ? DateTime.parse(json['generated_at'].toString())
+          ? DateTime.parse(json['generated_at'].toString()).toLocal()
           : DateTime.now(),
     );
   }

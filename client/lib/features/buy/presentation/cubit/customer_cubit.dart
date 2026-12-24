@@ -74,6 +74,7 @@ class CustomerCubit extends Cubit<CustomerState> {
       }
 
       final result = await _customerRepository.searchCustomers(query);
+      if (isClosed || state.searchQuery != query) return; // typed on
 
       result.fold(
         (failure) {

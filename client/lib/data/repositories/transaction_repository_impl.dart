@@ -1,5 +1,9 @@
 // lib/data/repositories/transaction_repository_impl.dart
+import 'dart:convert';
+
 import 'package:dartz/dartz.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 import '../../core/constants/enums.dart';
 import '../../core/errors/exceptions.dart';
 import '../../core/errors/failures.dart';
@@ -32,7 +36,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -49,7 +53,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -66,7 +70,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -82,7 +86,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -98,7 +102,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -119,7 +123,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -135,12 +139,13 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
   @override
   Future<Either<Failure, TransactionEntity>> createBuyTransaction({
+    String? clientId,
     required String customerId,
     required String companyId,
     required String createdById,
@@ -155,6 +160,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
     try {
       // Use provided transactionNumber or let server generate it (empty string)
       final transaction = TransactionModel.createBuy(
+        id: clientId ?? const Uuid().v4(),
         transactionNumber: transactionNumber ?? "",
         customerId: customerId,
         customerLocalId: null,
@@ -163,7 +169,11 @@ class TransactionRepositoryImpl implements TransactionRepository {
         createdBy: createdById,
         items: items,
         discount: discount,
-        notes: notes,
+        paidAmount: paidAmount,
+        paymentMethod: paymentMethod,
+        notes: vehicleNumber == null || vehicleNumber.isEmpty
+            ? notes
+            : [vehicleNumber, if (notes != null) notes].join(' - '),
       );
 
       final created = await remoteDataSource.createTransaction(transaction);
@@ -177,12 +187,13 @@ class TransactionRepositoryImpl implements TransactionRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
   @override
   Future<Either<Failure, TransactionEntity>> createSellTransaction({
+    String? clientId,
     required String customerId,
     required String companyId,
     required String createdById,
@@ -195,6 +206,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
   }) async {
     try {
       final transaction = TransactionModel.createSell(
+        id: clientId ?? const Uuid().v4(),
         transactionNumber: "",
         customerId: customerId,
         customerLocalId: null,
@@ -203,7 +215,11 @@ class TransactionRepositoryImpl implements TransactionRepository {
         createdBy: createdById,
         items: items,
         discount: discount,
-        notes: notes,
+        paidAmount: paidAmount,
+        paymentMethod: paymentMethod,
+        notes: vehicleNumber == null || vehicleNumber.isEmpty
+            ? notes
+            : [vehicleNumber, if (notes != null) notes].join(' - '),
       );
 
       final created = await remoteDataSource.createTransaction(transaction);
@@ -214,7 +230,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -233,7 +249,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -251,7 +267,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -266,12 +282,13 @@ class TransactionRepositoryImpl implements TransactionRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
   @override
   Future<Either<Failure, TransactionEntity>> addPayment({
+    String? clientId,
     required String transactionId,
     required double amount,
     required PaymentMethod method,
@@ -279,6 +296,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
   }) async {
     try {
       final result = await remoteDataSource.addPayment(
+        clientId: clientId,
         transactionId: transactionId,
         amount: amount,
         method: method,
@@ -293,7 +311,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -307,7 +325,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -321,7 +339,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -344,7 +362,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -358,7 +376,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -396,7 +414,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -412,7 +430,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -430,7 +448,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       } else if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -447,7 +465,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       if (e is ServerException) {
         return Left(ServerFailure(message: e.message, code: e.statusCode));
       }
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -459,7 +477,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
           await remoteDataSource.getTransactionById(transactionId);
       return Right(transaction.items);
     } catch (e) {
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -483,47 +501,60 @@ class TransactionRepositoryImpl implements TransactionRepository {
       final created = await remoteDataSource.createTransaction(newTransaction);
       return Right(created.toEntity());
     } catch (e) {
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
+    }
+  }
+
+  // Unfinished purchases stay on the phone, per farmer, until they are saved.
+  static const _itemsKey = 'buy_draft_items_';
+  static const _batchesKey = 'buy_draft_batches_';
+
+  Future<Either<Failure, void>> _writeDraft(
+      String key, List<Map<String, dynamic>> list) async {
+    final prefs = await SharedPreferences.getInstance();
+    list.isEmpty
+        ? await prefs.remove(key)
+        : await prefs.setString(key, jsonEncode(list));
+    return const Right(null);
+  }
+
+  Future<Either<Failure, List<Map<String, dynamic>>>> _readDraft(
+      String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    try {
+      final list = jsonDecode(prefs.getString(key) ?? '[]') as List;
+      return Right(list.cast<Map<String, dynamic>>());
+    } catch (_) {
+      await prefs.remove(key);
+      return const Right([]);
     }
   }
 
   @override
   Future<Either<Failure, void>> savePendingBuyItems(
-      String customerId, List<Map<String, dynamic>> items) async {
-    // Local storage stub
-    return const Right(null);
-  }
+          String customerId, List<Map<String, dynamic>> items) =>
+      _writeDraft('$_itemsKey$customerId', items);
 
   @override
   Future<Either<Failure, List<Map<String, dynamic>>>> getPendingBuyItems(
-      String customerId) async {
-    // Local storage stub
-    return const Right([]);
-  }
+          String customerId) =>
+      _readDraft('$_itemsKey$customerId');
 
   @override
-  Future<Either<Failure, void>> clearPendingBuyItems(String customerId) async {
-    // Local storage stub
-    return const Right(null);
-  }
+  Future<Either<Failure, void>> clearPendingBuyItems(String customerId) =>
+      _writeDraft('$_itemsKey$customerId', const []);
 
   @override
   Future<Either<Failure, void>> saveSessionBatches(
-      String customerId, List<Map<String, dynamic>> transactions) async {
-    // Local storage stub
-    return const Right(null);
-  }
+          String customerId, List<Map<String, dynamic>> transactions) =>
+      _writeDraft('$_batchesKey$customerId', transactions);
 
   @override
   Future<Either<Failure, List<Map<String, dynamic>>>> getSessionBatches(
-      String customerId) async {
-    // Local storage stub
-    return const Right([]);
-  }
+          String customerId) =>
+      _readDraft('$_batchesKey$customerId');
 
   @override
-  Future<Either<Failure, void>> clearSessionBatches(String customerId) async {
-    // Local storage stub
-    return const Right(null);
-  }
+  Future<Either<Failure, void>> clearSessionBatches(String customerId) =>
+      _writeDraft('$_batchesKey$customerId', const []);
 }

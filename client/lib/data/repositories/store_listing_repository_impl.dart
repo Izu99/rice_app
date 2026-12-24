@@ -19,7 +19,7 @@ class StoreListingRepositoryImpl implements StoreListingRepository {
   Future<Either<Failure, List<StoreListingEntity>>> getListings({
     StoreCategory? category,
     int page = 1,
-    int limit = 50,
+    int limit = 1000,
   }) async {
     if (!await networkInfo.isConnected) return const Left(NetworkFailure());
     try {
@@ -30,7 +30,7 @@ class StoreListingRepositoryImpl implements StoreListingRepository {
     } on NetworkException {
       return const Left(NetworkFailure());
     } catch (e) {
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -45,7 +45,7 @@ class StoreListingRepositoryImpl implements StoreListingRepository {
     } on NetworkException {
       return const Left(NetworkFailure());
     } catch (e) {
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -60,7 +60,7 @@ class StoreListingRepositoryImpl implements StoreListingRepository {
     } on NetworkException {
       return const Left(NetworkFailure());
     } catch (e) {
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -95,7 +95,7 @@ class StoreListingRepositoryImpl implements StoreListingRepository {
     } on NetworkException {
       return const Left(NetworkFailure());
     } catch (e) {
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -126,7 +126,7 @@ class StoreListingRepositoryImpl implements StoreListingRepository {
     } on NetworkException {
       return const Left(NetworkFailure());
     } catch (e) {
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 
@@ -141,7 +141,7 @@ class StoreListingRepositoryImpl implements StoreListingRepository {
     } on NetworkException {
       return const Left(NetworkFailure());
     } catch (e) {
-      return Left(UnknownFailure(message: e.toString()));
+      return Left(failureOf(e));
     }
   }
 

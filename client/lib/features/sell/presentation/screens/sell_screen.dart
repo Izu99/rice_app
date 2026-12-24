@@ -11,6 +11,7 @@ import '../../../../core/shared_widgets/h_app_bar.dart';
 import '../../../../core/shared_widgets/loading_overlay.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../data/models/stock_item_model.dart';
+import '../../../../routes/route_names.dart';
 import '../cubit/sell_cubit.dart';
 import '../cubit/sell_state.dart';
 import '../../../buy/presentation/widgets/customer_selector.dart';
@@ -54,21 +55,12 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<SellCubit, SellState>(
+      listenWhen: (previous, current) =>
+          previous.status != current.status ||
+          previous.errorMessage != current.errorMessage,
       listener: (context, state) {
-        if (state.status == SellStatus.success &&
-            state.generatedInvoiceId != null) {
+        if (state.status == SellStatus.success) {
           _showSuccessDialog(context, state);
-        }
-
-        // Auto-fill price when stock item is selected via dropdown
-        if (state.selectedStockItem != null) {
-          final p =
-              state.selectedStockItem!.sellingPricePerKg?.toStringAsFixed(2) ??
-                  '';
-          if (_priceController.text != p && _priceController.text.isEmpty) {
-            _priceController.text = p;
-            context.read<SellCubit>().updatePrice(double.tryParse(p) ?? 0);
-          }
         }
 
         if (state.errorMessage != null) {
@@ -87,9 +79,6 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
             backgroundColor: const Color(0xFFF4F6FA),
             appBar: _buildAppBar(state),
             body: _buildBody(state),
-            bottomNavigationBar: state.currentStep == SellStep.review
-                ? _buildReviewBottomBar(state)
-                : null,
           ),
         );
       },
@@ -98,18 +87,10 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
 
   PreferredSizeWidget _buildAppBar(SellState state) {
     return HAppBar(
-      title: state.currentStep == SellStep.review
-          ? SiStrings.reviewSale
-          : SiStrings.sellRice,
+      title: SiStrings.sellRice,
       subtitle: 'Sell Rice',
       onRefresh: () => context.read<SellCubit>().initialize(),
-      onBack: () {
-        if (state.currentStep == SellStep.review) {
-          context.read<SellCubit>().goBackToItems();
-        } else {
-          context.goNamed('dashboard');
-        }
-      },
+      onBack: () => context.go(RouteNames.home),
     );
   }
 
@@ -197,6 +178,8 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
             onChanged: (value) {
               if (value != null) {
                 context.read<SellCubit>().updateItemType(value);
+                _priceController.clear();
+                _weightController.clear();
               }
             },
           ),
@@ -242,8 +225,9 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
             onChanged: (value) {
               if (value != null) {
                 context.read<SellCubit>().selectStockItem(value);
-                _priceController
-                    .clear(); // Clear so it auto-fills with new item price
+                _priceController.text =
+                    value.sellingPricePerKg?.toStringAsFixed(2) ?? '';
+                _weightController.clear();
               }
             },
           ),
@@ -298,15 +282,29 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
           const SizedBox(height: 16),
 
           // Auto-calculated Bag Info (Visual only, managed by Cubit)
-          if (state.inputQuantity > 0 && state.selectedStockItem != null)
+          if (state.bagsLeaving > 0 || state.isOverStock)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
               child: Text(
-                'සටහන: දළ වශයෙන් මලු ${((state.inputQuantity / (state.selectedStockItem!.currentQuantity / state.selectedStockItem!.currentBags))).round().clamp(1, state.selectedStockItem!.currentBags)} ක් තොගයෙන් අඩු වේ.',
-                style: const TextStyle(
-                    color: Colors.blue,
+                state.isOverStock
+                    ? SiStrings.onlyInStock(
+                        state.selectedStockItem!.currentQuantity)
+                    : SiStrings.bagsWillLeave(state.bagsLeaving),
+                style: TextStyle(
+                    color: state.isOverStock
+                        ? AppColors.error
+                        : AppColors.textSecondary,
                     fontWeight: FontWeight.bold,
                     fontSize: 12),
+              ),
+            ),
+          if (state.canAddItem)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Text(
+                '${SiStrings.total}: Rs. ${state.total.toStringAsFixed(2)}',
+                style: AppTextStyles.titleMedium
+                    .copyWith(fontWeight: FontWeight.bold),
               ),
             ),
 
@@ -314,7 +312,7 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: (state.inputQuantity > 0 && state.inputPrice > 0)
+              onPressed: state.canAddItem
                   ? () => context.read<SellCubit>().quickSell()
                   : null,
               style: ElevatedButton.styleFrom(
@@ -341,77 +339,6 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _buildReviewBottomBar(SellState state) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 10,
-              offset: const Offset(0, -5))
-        ],
-      ),
-      child: SafeArea(
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    height: 14,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(SiStrings.total,
-                          style: const TextStyle(
-                              color: Colors.grey, fontSize: 12)),
-                    ),
-                  ),
-                  SizedBox(
-                    height: 28,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text('Rs. ${state.grandTotal.toStringAsFixed(2)}',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                              color: AppColors.cardSell)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: ElevatedButton(
-                onPressed: () => context.read<SellCubit>().finalizeSale(),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.success,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                child: SizedBox(
-                  height: 24,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(SiStrings.confirm,
-                        style: const TextStyle(
-                            color: Colors.white, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _showSuccessDialog(BuildContext context, SellState state) {
     showDialog(
       context: context,
@@ -433,6 +360,10 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
             Text(SiStrings.saleComplete,
                 style:
                     const TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
+            if (state.generatedInvoiceId?.isNotEmpty ?? false) ...[
+              const SizedBox(height: 8),
+              Text(state.generatedInvoiceId!),
+            ],
             const SizedBox(height: 32),
             ElevatedButton(
               onPressed: () {
@@ -455,7 +386,8 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
             TextButton(
               onPressed: () {
                 Navigator.pop(context);
-                context.go('/');
+                context.read<SellCubit>().resetForNewSale();
+                context.go(RouteNames.home);
               },
               child: Text(SiStrings.backToHome),
             ),

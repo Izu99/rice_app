@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/shared_widgets/h_app_bar.dart';
 import '../../../../core/shared_widgets/app_page_scaffold.dart';
 import '../../../../core/shared_widgets/app_fab.dart';
 import '../../../../core/constants/si_strings.dart';
@@ -193,61 +192,65 @@ class _BuyCustomerSelectionScreenState
           ),
         ],
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        title: Text(
-          customer.name,
-          style:
-              AppTextStyles.titleMedium.copyWith(fontWeight: FontWeight.bold),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 4),
-            Row(
+      child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            title: Text(
+              customer.name,
+              style: AppTextStyles.titleMedium
+                  .copyWith(fontWeight: FontWeight.bold),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.phone, size: 14, color: Colors.grey),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    customer.formattedPhone,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.phone, size: 14, color: Colors.grey),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        customer.formattedPhone,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: const Icon(Icons.info_outline, color: AppColors.primary),
-              tooltip: SiStrings.viewProfile,
-              onPressed: () {
-                context.pushNamed('customerDetail',
-                    pathParameters: {'id': customer.id});
-              },
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon:
+                      const Icon(Icons.info_outline, color: AppColors.primary),
+                  tooltip: SiStrings.viewProfile,
+                  onPressed: () {
+                    context.pushNamed('customerDetail',
+                        pathParameters: {'id': customer.id});
+                  },
+                ),
+                const Icon(Icons.chevron_right, color: Colors.grey),
+              ],
             ),
-            const Icon(Icons.chevron_right, color: Colors.grey),
-          ],
-        ),
-        onTap: () {
-          final customerModel =
-              CustomerModel.fromEntity(customer, 'default_company');
+            onTap: () {
+              final customerModel =
+                  CustomerModel.fromEntity(customer, 'default_company');
 
-          if (context.canPop()) {
-            context.pop(customerModel);
-          } else {
-            // If we can't pop, it means this screen was reached directly (e.g. deep link)
-            // We should select the customer and go to the buy process
-            context.read<BuyCubit>().selectCustomer(customerModel);
-            context.pushReplacementNamed('buyProcess');
-          }
-        },
-      ),
+              if (context.canPop()) {
+                context.pop(customerModel);
+              } else {
+                // If we can't pop, it means this screen was reached directly (e.g. deep link)
+                // We should select the customer and go to the buy process
+                context.read<BuyCubit>().selectCustomer(customerModel);
+                context.pushReplacementNamed('buyProcess');
+              }
+            },
+          )),
     );
   }
 }

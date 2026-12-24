@@ -4,7 +4,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/constants/si_strings.dart';
 import '../../../../core/shared_widgets/loading_overlay.dart';
-import '../../../../core/shared_widgets/h_app_bar.dart';
 import '../../../../core/shared_widgets/app_page_scaffold.dart';
 import '../cubit/reports_cubit.dart';
 import '../cubit/reports_state.dart';
@@ -34,7 +33,7 @@ class _StockReportScreenState extends State<StockReportScreen> {
             subtitle: SiStrings.isSinhala ? 'Stock Report' : 'තොග වාර්තාව',
             onRefresh: () => context.read<ReportsCubit>().loadStockReport(),
             body: state.stockReport == null
-                ? _buildEmptyState()
+                ? _buildEmptyState(state)
                 : _buildReportContent(state.stockReport!),
           ),
         );
@@ -42,7 +41,7 @@ class _StockReportScreenState extends State<StockReportScreen> {
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState(ReportsState state) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -50,7 +49,8 @@ class _StockReportScreenState extends State<StockReportScreen> {
           Icon(Icons.inventory_2_outlined, size: 64, color: AppColors.grey400),
           const SizedBox(height: 16),
           Text(
-            'තොග දත්ත පූරණය වෙමින් පවතී...',
+            state.errorMessage ?? 'තොග දත්ත පූරණය වෙමින් පවතී...',
+            textAlign: TextAlign.center,
             style: AppTextStyles.bodyLarge
                 .copyWith(color: AppColors.textSecondary),
           ),
@@ -218,11 +218,11 @@ class _StockReportScreenState extends State<StockReportScreen> {
       .copyWith(fontWeight: FontWeight.bold, color: AppColors.textSecondary);
 
   Widget _buildTableRow(Map<String, dynamic> item) {
-    final String variety = (item['variety'] as String? ?? '')
+    final String variety = (item['name'] as String? ?? '')
         .replaceAll('Rice - ', '')
         .replaceAll('Paddy - ', '');
-    final int bags = (item['bags'] as num?)?.toInt() ?? 0;
-    final double weight = (item['weight'] as num?)?.toDouble() ?? 0.0;
+    final int bags = (item['totalBags'] as num?)?.toInt() ?? 0;
+    final double weight = (item['totalWeightKg'] as num?)?.toDouble() ?? 0.0;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),

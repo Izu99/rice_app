@@ -10,10 +10,7 @@ import '../../models/stock_item_model.dart';
 
 abstract class StockRemoteDataSource {
   /// Get all stock items from server
-  Future<List<StockItemModel>> getAllStockItems({
-    int page = 1,
-    int limit = 50,
-  });
+  Future<List<StockItemModel>> getAllStockItems();
 
   /// Get stock item by ID from server
   Future<StockItemModel> getStockItemById(String id);
@@ -51,6 +48,9 @@ abstract class StockRemoteDataSource {
   /// Delete stock item on server
   Future<bool> deleteStockItem(String id);
 
+  /// Correct the stock by hand; the server writes down who and why
+  Future<StockItemModel> adjustStock(String id, Map<String, dynamic> change);
+
   /// Sync stock items
   Future<List<StockItemModel>> syncStock(List<StockItemModel> items);
 
@@ -81,6 +81,7 @@ abstract class StockRemoteDataSource {
     required DateTime millingDate,
     double? outputRiceKg,
     int? outputRiceBags,
+    double? brokenRiceKg,
     String? outputRiceName,
     String? status,
     String? clientId,
@@ -136,41 +137,16 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
   }
 
   @override
-  Future<List<StockItemModel>> getAllStockItems({
-    int page = 1,
-    int limit = 50,
-  }) async {
+  Future<List<StockItemModel>> getAllStockItems() async {
     try {
-      final either = await apiService.get(
-        ApiEndpoints.stock,
-        queryParameters: {
-          'page': page.toString(),
-          'limit': limit.toString(),
-        },
-        useCache: false, // Explicitly bypass cache
-      );
-
-      return either.fold(
-        (failure) => throw _mapFailureToException(failure),
-        (response) {
-          if (response.success && response.data != null) {
-            final List<dynamic> stockJson =
-                response.data['items'] ?? response.data;
-            return stockJson
-                .map((json) =>
-                    StockItemModel.fromJson(json as Map<String, dynamic>))
-                .toList();
-          }
-
-          throw ServerException(
-            message: response.message ?? 'Failed to fetch stock',
-            statusCode: response.statusCode,
-          );
-        },
-      );
+      final rows = await apiService.getAllRows(ApiEndpoints.stock, 'items',
+          useCache: false);
+      return rows.map(StockItemModel.fromJson).toList();
+    } on Failure catch (failure) {
+      throw _mapFailureToException(failure);
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(message: 'Failed to fetch stock: ${e.toString()}');
@@ -203,7 +179,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -216,32 +192,14 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
   @override
   Future<List<StockItemModel>> getStockByType(ItemType type) async {
     try {
-      final either = await apiService.get(
-        ApiEndpoints.stockByType(type.name),
-        queryParameters: {'type': type.name},
-      );
-
-      return either.fold(
-        (failure) => throw _mapFailureToException(failure),
-        (response) {
-          if (response.success && response.data != null) {
-            final List<dynamic> stockJson =
-                response.data['items'] ?? response.data;
-            return stockJson
-                .map((json) =>
-                    StockItemModel.fromJson(json as Map<String, dynamic>))
-                .toList();
-          }
-
-          throw ServerException(
-            message: response.message ?? 'Failed to fetch stock by type',
-            statusCode: response.statusCode,
-          );
-        },
-      );
+      final rows = await apiService.getAllRows(ApiEndpoints.stock, 'items',
+          query: {'type': type.name}, useCache: false);
+      return rows.map(StockItemModel.fromJson).toList();
+    } on Failure catch (failure) {
+      throw _mapFailureToException(failure);
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -277,7 +235,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(message: 'Failed to search stock: ${e.toString()}');
@@ -323,7 +281,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on ValidationException {
       rethrow;
@@ -362,7 +320,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -412,7 +370,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -470,7 +428,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -479,6 +437,19 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
     } catch (e) {
       throw ServerException(message: 'Failed to deduct stock: ${e.toString()}');
     }
+  }
+
+  @override
+  Future<StockItemModel> adjustStock(
+      String id, Map<String, dynamic> change) async {
+    final either = await apiService.post(
+      '${ApiEndpoints.stock}/$id/adjust',
+      data: change,
+    );
+    return either.fold(
+      (failure) => throw _mapFailureToException(failure),
+      (response) => StockItemModel.fromJson(response.data),
+    );
   }
 
   @override
@@ -507,7 +478,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -558,7 +529,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       final either = await apiService.get(
         ApiEndpoints.stockUpdates,
         queryParameters: {
-          'updated_after': dateTime.toIso8601String(),
+          'updated_after': dateTime.toUtc().toIso8601String(),
         },
       );
 
@@ -582,7 +553,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -613,7 +584,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -649,7 +620,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -672,10 +643,10 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       };
 
       if (startDate != null) {
-        queryParams['start_date'] = startDate.toIso8601String();
+        queryParams['start_date'] = startDate.toUtc().toIso8601String();
       }
       if (endDate != null) {
-        queryParams['end_date'] = endDate.toIso8601String();
+        queryParams['end_date'] = endDate.toUtc().toIso8601String();
       }
 
       final either = await apiService.get(
@@ -701,7 +672,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -718,6 +689,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
     required DateTime millingDate,
     double? outputRiceKg,
     int? outputRiceBags,
+    double? brokenRiceKg,
     String? outputRiceName,
     String? status,
     String? clientId,
@@ -730,9 +702,10 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
           'inputPaddyKg': paddyQuantity,
           'inputPaddyBags': paddyBags,
           'notes': notes,
-          'millingDate': millingDate.toIso8601String(),
+          'millingDate': millingDate.toUtc().toIso8601String(),
           'outputRiceKg': outputRiceKg,
           'outputRiceBags': outputRiceBags,
+          if (brokenRiceKg != null) 'brokenRiceKg': brokenRiceKg,
           'outputRiceName': outputRiceName,
           'status': status ?? 'completed',
           if (clientId != null) 'clientId': clientId,
@@ -764,7 +737,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on ValidationException {
       rethrow;
@@ -812,7 +785,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -834,10 +807,10 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       };
 
       if (startDate != null) {
-        queryParams['start_date'] = startDate.toIso8601String();
+        queryParams['start_date'] = startDate.toUtc().toIso8601String();
       }
       if (endDate != null) {
-        queryParams['end_date'] = endDate.toIso8601String();
+        queryParams['end_date'] = endDate.toUtc().toIso8601String();
       }
 
       final either = await apiService.get(
@@ -849,8 +822,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
         (failure) => throw _mapFailureToException(failure),
         (response) {
           if (response.success && response.data != null) {
-            final List<dynamic> millingJson =
-                response.data['milling_records'] ?? response.data;
+            final List<dynamic> millingJson = response.data['records'];
             return millingJson.cast<Map<String, dynamic>>();
           }
 
@@ -862,7 +834,7 @@ class StockRemoteDataSourceImpl implements StockRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(

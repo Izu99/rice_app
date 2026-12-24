@@ -24,15 +24,6 @@ class MainWrapperScreen extends StatefulWidget {
 }
 
 class _MainWrapperScreenState extends State<MainWrapperScreen> {
-  @override
-  void initState() {
-    super.initState();
-    // Load dashboard data when wrapper is initialized
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<DashboardCubit>().loadDashboard();
-    });
-  }
-
   void _onDestinationSelected(int index) {
     widget.navigationShell.goBranch(
       index,

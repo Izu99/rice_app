@@ -40,7 +40,7 @@ class StoreCubit extends Cubit<StoreState> {
   Future<void> loadListingsByCategory(StoreCategory category) async {
     emit(state.copyWith(status: StoreStatus.loading, currentCategory: category));
 
-    final result = await _repository.getListings(category: category, limit: 100);
+    final result = await _repository.getListings(category: category, limit: 1000);
     result.fold(
       (failure) => emit(state.copyWith(
         status: StoreStatus.error,

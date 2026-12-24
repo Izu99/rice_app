@@ -4,12 +4,12 @@ import 'dart:io';
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/api_endpoints.dart';
 import '../constants/app_constants.dart';
 import '../errors/exceptions.dart';
 import '../errors/failures.dart';
+import '../security/token_storage.dart';
 import 'api_interceptor.dart';
 import 'api_response.dart';
 import 'network_info.dart';
@@ -18,26 +18,26 @@ import 'network_info.dart';
 class ApiService {
   late final Dio _dio;
   final NetworkInfo _networkInfo;
-  final SharedPreferences _prefs;
+  final TokenStorage _tokens;
 
   // Interceptors
   late final AuthInterceptor _authInterceptor;
   late final RetryInterceptor _retryInterceptor;
   late final CacheInterceptor _cacheInterceptor;
 
-  /// Token expired callback
-  void Function()? onTokenExpired;
+  /// Called when the server no longer accepts the login
+  void Function(String? message)? onTokenExpired;
 
   ApiService({
     required NetworkInfo networkInfo,
-    required SharedPreferences prefs,
+    required TokenStorage tokens,
     this.onTokenExpired,
     String? baseUrl,
     Duration? connectTimeout,
     Duration? receiveTimeout,
     Duration? sendTimeout,
   })  : _networkInfo = networkInfo,
-        _prefs = prefs {
+        _tokens = tokens {
     _dio = Dio(
       BaseOptions(
         baseUrl: baseUrl ?? ApiEndpoints.baseUrl,
@@ -48,7 +48,6 @@ class ApiService {
           'Accept': 'application/json',
           'Content-Type': 'application/json',
         },
-        validateStatus: (status) => status != null && status < 500,
       ),
     );
 
@@ -59,9 +58,11 @@ class ApiService {
   void _setupInterceptors() {
     // Auth interceptor
     _authInterceptor = AuthInterceptor(
-      _prefs,
-      onTokenExpired: () => onTokenExpired?.call(),
-      apiService: this, // Pass the ApiService instance
+      _tokens,
+      onUnauthorized: (message) {
+        clearCache();
+        onTokenExpired?.call(message);
+      },
     );
 
     // Retry interceptor
@@ -120,14 +121,31 @@ class ApiService {
         options: _buildOptions(options, requiresAuth, noCache: !useCache),
         cancelToken: cancelToken,
       );
-      if (kDebugMode && response.requestOptions.extra['fromCache'] != true) {
-        debugPrint(
-            'APIService: Fresh GET Response for $path: ${response.data}');
-      }
       return Right(_parseResponse<T>(response, fromJson));
     } catch (e, stackTrace) {
       return Left(_handleError(e, stackTrace));
     }
+  }
+
+  /// Every row of a list the server sends in pages. Throws the [Failure].
+  Future<List<Map<String, dynamic>>> getAllRows(
+    String path,
+    String listName, {
+    Map<String, dynamic> query = const {},
+    bool useCache = true,
+  }) async {
+    final rows = <Map<String, dynamic>>[];
+    for (var page = 1, pages = 1; page <= pages; page++) {
+      final result = await get(
+        path,
+        queryParameters: {...query, 'page': '$page', 'limit': '1000'},
+        useCache: useCache,
+      );
+      final data = result.fold((failure) => throw failure, (r) => r.data);
+      rows.addAll((data[listName] as List).cast<Map<String, dynamic>>());
+      pages = (data['pagination']?['pages'] as num?)?.toInt() ?? 1;
+    }
+    return rows;
   }
 
   /// POST request
@@ -592,10 +610,7 @@ class ApiService {
         return AuthFailure(message: message, code: 401);
 
       case 403:
-        return const AuthFailure(
-          message: 'Access denied',
-          code: 403,
-        );
+        return AuthFailure(message: message, code: 403);
 
       case 404:
         return ServerFailure(message: message, code: 404);
@@ -665,29 +680,6 @@ class ApiService {
       originalError: exception,
       stackTrace: stackTrace,
     );
-  }
-
-  // ==================== TOKEN MANAGEMENT ====================
-
-  /// Set auth token
-  Future<void> setToken(String token) async {
-    await _prefs.setString(AppConstants.tokenKey, token);
-  }
-
-  /// Get current token
-  Future<String?> getToken() async {
-    return _prefs.getString(AppConstants.tokenKey);
-  }
-
-  /// Clear auth token
-  Future<void> clearToken() async {
-    await _prefs.remove(AppConstants.tokenKey);
-  }
-
-  /// Check if authenticated
-  Future<bool> get isAuthenticated async {
-    final token = await getToken();
-    return token != null && token.isNotEmpty;
   }
 
   // ==================== CACHE MANAGEMENT ====================

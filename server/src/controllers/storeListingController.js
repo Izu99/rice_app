@@ -1,220 +1,108 @@
-const StoreListing = require('../models/StoreListing');
-const Company = require('../models/Company');
-const { errorResponse, successResponse } = require('../utils/responseHandler');
+const StoreListing = require('../models/StoreListing')
+const Company = require('../models/Company')
+const { action, successResponse } = require('../utils/responseHandler')
+const { AppError, num, text, paging } = require('../utils/validate')
 
-/**
- * @route   GET /api/store/listings?category=paddy&page=1&limit=50
- * @access  Private
- */
-exports.getListings = async (req, res) => {
-  try {
-    const { category, page = 1, limit = 50 } = req.query;
-    const query = { isActive: true };
-    if (category) query.category = category;
+const CATEGORIES = ['paddy', 'rice', 'riceMeal', 'other']
 
-    const skip = (parseInt(page) - 1) * parseInt(limit);
-    const [listings, total] = await Promise.all([
-      StoreListing.find(query).sort({ createdAt: -1 }).skip(skip).limit(parseInt(limit)),
-      StoreListing.countDocuments(query),
-    ]);
+const view = (listing, companyId) => ({
+  id: String(listing._id),
+  companyId: String(listing.companyId),
+  companyName: listing.companyName,
+  category: listing.category,
+  variety: listing.variety,
+  quantityKg: listing.quantityKg,
+  pricePerKg: listing.pricePerKg,
+  district: listing.district,
+  description: listing.description,
+  contactPhone: listing.contactPhone,
+  isOwn: !!companyId && String(listing.companyId) === String(companyId),
+  createdAt: listing.createdAt,
+  updatedAt: listing.updatedAt
+})
 
-    const currentCompanyId = req.companyId?.toString();
-    const items = listings.map((l) => ({
-      id: l._id.toString(),
-      companyId: l.companyId.toString(),
-      companyName: l.companyName,
-      category: l.category,
-      variety: l.variety,
-      quantityKg: l.quantityKg,
-      pricePerKg: l.pricePerKg,
-      district: l.district,
-      description: l.description,
-      contactPhone: l.contactPhone,
-      isOwn: currentCompanyId ? l.companyId.toString() === currentCompanyId : false,
-      createdAt: l.createdAt,
-      updatedAt: l.updatedAt,
-    }));
+const readFields = (body, whole) => {
+  const fields = {}
+  const has = (name) => whole || body[name] !== undefined
+  if (has('variety')) fields.variety = text(body.variety, 'Variety', { max: 100, required: true })
+  if (has('district')) fields.district = text(body.district, 'District', { max: 100, required: true })
+  if (has('contactPhone')) fields.contactPhone = text(body.contactPhone, 'Contact phone', { max: 30, required: true })
+  if (has('quantityKg')) fields.quantityKg = num(body.quantityKg, 'Quantity', { fallback: 0 })
+  if (has('pricePerKg')) fields.pricePerKg = num(body.pricePerKg, 'Price', { fallback: 0 })
+  if (has('description')) fields.description = text(body.description, 'Description', { max: 500 }) || ''
+  return fields
+}
 
-    return successResponse(res, 'Listings fetched', {
-      items,
-      total,
-      page: parseInt(page),
-      pages: Math.ceil(total / parseInt(limit)),
-    });
-  } catch (error) {
-    console.error('Get listings error:', error);
-    return errorResponse(res, 'Error fetching listings', 500, error.message);
-  }
-};
+/** GET /api/store/listings */
+exports.getListings = action('Error loading listings', async (req, res) => {
+  const { page, limit, skip } = paging(req.query, 50)
+  const query = { isActive: true }
+  if (CATEGORIES.includes(req.query.category)) query.category = req.query.category
+  const [listings, total] = await Promise.all([
+    StoreListing.find(query).sort({ createdAt: -1 }).skip(skip).limit(limit),
+    StoreListing.countDocuments(query)
+  ])
+  return successResponse(res, 'Listings fetched', {
+    items: listings.map(l => view(l, req.companyId)), total, page, pages: Math.ceil(total / limit)
+  })
+})
 
-/**
- * @route   GET /api/store/listings/stats
- * @access  Private
- */
-exports.getStats = async (req, res) => {
-  try {
-    const baseQuery = { isActive: true };
-    const [paddy, rice, riceMeal, other, companies, districts] = await Promise.all([
-      StoreListing.countDocuments({ ...baseQuery, category: 'paddy' }),
-      StoreListing.countDocuments({ ...baseQuery, category: 'rice' }),
-      StoreListing.countDocuments({ ...baseQuery, category: 'riceMeal' }),
-      StoreListing.countDocuments({ ...baseQuery, category: 'other' }),
-      StoreListing.distinct('companyId', baseQuery),
-      StoreListing.distinct('district', baseQuery),
-    ]);
+/** GET /api/store/listings/stats */
+exports.getStats = action('Error loading store figures', async (req, res) => {
+  const active = { isActive: true }
+  const [byCategory, companies, districts] = await Promise.all([
+    StoreListing.aggregate([{ $match: active }, { $group: { _id: '$category', count: { $sum: 1 } } }]),
+    StoreListing.distinct('companyId', active),
+    StoreListing.distinct('district', active)
+  ])
+  const counts = Object.fromEntries(CATEGORIES.map(c => [c, byCategory.find(b => b._id === c)?.count || 0]))
+  return successResponse(res, 'Stats fetched', {
+    counts,
+    totalListings: Object.values(counts).reduce((a, b) => a + b, 0),
+    totalCompanies: companies.length,
+    totalDistricts: districts.length
+  })
+})
 
-    return successResponse(res, 'Stats fetched', {
-      counts: { paddy, rice, riceMeal, other },
-      totalListings: paddy + rice + riceMeal + other,
-      totalCompanies: companies.length,
-      totalDistricts: districts.length,
-    });
-  } catch (error) {
-    console.error('Get stats error:', error);
-    return errorResponse(res, 'Error fetching stats', 500, error.message);
-  }
-};
+/** GET /api/store/listings/my */
+exports.getMyListings = action('Error loading your listings', async (req, res) => {
+  const listings = await StoreListing.find({ ...req.companyFilter, isActive: true }).sort({ createdAt: -1 }).limit(500)
+  return successResponse(res, 'My listings fetched', listings.map(l => view(l, req.companyId)))
+})
 
-/**
- * @route   GET /api/store/listings/my
- * @access  Private (company/manager/operator)
- */
-exports.getMyListings = async (req, res) => {
-  try {
-    const listings = await StoreListing.find({
-      companyId: req.companyId,
-      isActive: true,
-    }).sort({ createdAt: -1 });
+/** POST /api/store/listings */
+exports.createListing = action('Error creating listing', async (req, res) => {
+  if (!CATEGORIES.includes(req.body.category)) throw new AppError('Choose a category')
+  const fields = readFields(req.body, true)
+  const clientId = text(req.body.clientId, 'Id', { max: 100 })
+  const existing = clientId && await StoreListing.findOne({ clientId, companyId: req.companyId })
+  if (existing) return successResponse(res, 'Listing already exists', view(existing, req.companyId))
 
-    const items = listings.map((l) => ({
-      id: l._id.toString(),
-      companyId: l.companyId.toString(),
-      companyName: l.companyName,
-      category: l.category,
-      variety: l.variety,
-      quantityKg: l.quantityKg,
-      pricePerKg: l.pricePerKg,
-      district: l.district,
-      description: l.description,
-      contactPhone: l.contactPhone,
-      isOwn: true,
-      createdAt: l.createdAt,
-      updatedAt: l.updatedAt,
-    }));
+  const company = await Company.findById(req.companyId)
+  if (!company) throw new AppError('Company not found', 404)
+  const listing = await StoreListing.create({
+    ...fields, category: req.body.category, clientId, companyId: company._id, companyName: company.name
+  })
+  return successResponse(res, 'Listing created successfully', view(listing, req.companyId), 201)
+})
 
-    return successResponse(res, 'My listings fetched', items);
-  } catch (error) {
-    console.error('Get my listings error:', error);
-    return errorResponse(res, 'Error fetching listings', 500, error.message);
-  }
-};
+const findOwn = async (req) => {
+  const listing = await StoreListing.findOne({ _id: req.params.id, ...req.companyFilter, isActive: true })
+  if (!listing) throw new AppError('Listing not found', 404)
+  return listing
+}
 
-/**
- * @route   POST /api/store/listings
- * @access  Private (company/manager)
- */
-exports.createListing = async (req, res) => {
-  try {
-    const { category, variety, quantityKg, pricePerKg, district, description, contactPhone, clientId } = req.body;
+/** PUT /api/store/listings/:id */
+exports.updateListing = action('Error updating listing', async (req, res) => {
+  const listing = await findOwn(req)
+  await listing.set(readFields(req.body, false)).save()
+  return successResponse(res, 'Listing updated', view(listing, req.companyId))
+})
 
-    if (!category || !variety || !district || !contactPhone) {
-      return errorResponse(res, 'Category, variety, district, and contact phone are required', 400);
-    }
-    if (!['paddy', 'rice', 'riceMeal', 'other'].includes(category)) {
-      return errorResponse(res, 'Invalid category', 400);
-    }
-
-    // Deduplicate by clientId
-    if (clientId) {
-      const existing = await StoreListing.findOne({ clientId });
-      if (existing) {
-        return successResponse(
-          res,
-          'Listing already exists',
-          { id: existing._id.toString(), companyId: existing.companyId.toString(), companyName: existing.companyName, category: existing.category, variety: existing.variety, quantityKg: existing.quantityKg, pricePerKg: existing.pricePerKg, district: existing.district, description: existing.description, contactPhone: existing.contactPhone, isOwn: true, createdAt: existing.createdAt, updatedAt: existing.updatedAt },
-          200
-        );
-      }
-    }
-
-    const company = await Company.findById(req.companyId);
-    if (!company) return errorResponse(res, 'Company not found', 404);
-
-    const listing = await StoreListing.create({
-      companyId: req.companyId,
-      companyName: company.name,
-      category,
-      variety: variety.trim(),
-      quantityKg: parseFloat(quantityKg) || 0,
-      pricePerKg: parseFloat(pricePerKg) || 0,
-      district,
-      description: description || '',
-      contactPhone,
-      clientId: clientId || undefined,
-    });
-
-    return successResponse(
-      res,
-      'Listing created successfully',
-      { id: listing._id.toString(), companyId: listing.companyId.toString(), companyName: listing.companyName, category: listing.category, variety: listing.variety, quantityKg: listing.quantityKg, pricePerKg: listing.pricePerKg, district: listing.district, description: listing.description, contactPhone: listing.contactPhone, isOwn: true, createdAt: listing.createdAt, updatedAt: listing.updatedAt },
-      201
-    );
-  } catch (error) {
-    console.error('Create listing error:', error);
-    return errorResponse(res, 'Error creating listing', 500, error.message);
-  }
-};
-
-/**
- * @route   PUT /api/store/listings/:id
- * @access  Private (company/manager - own only)
- */
-exports.updateListing = async (req, res) => {
-  try {
-    const listing = await StoreListing.findOne({
-      _id: req.params.id,
-      companyId: req.companyId,
-      isActive: true,
-    });
-    if (!listing) return errorResponse(res, 'Listing not found or not authorized', 404);
-
-    const { variety, quantityKg, pricePerKg, district, description, contactPhone } = req.body;
-    if (variety) listing.variety = variety.trim();
-    if (quantityKg !== undefined) listing.quantityKg = parseFloat(quantityKg) || 0;
-    if (pricePerKg !== undefined) listing.pricePerKg = parseFloat(pricePerKg) || 0;
-    if (district) listing.district = district;
-    if (description !== undefined) listing.description = description;
-    if (contactPhone) listing.contactPhone = contactPhone;
-
-    await listing.save();
-
-    return successResponse(res, 'Listing updated', {
-      id: listing._id.toString(), companyId: listing.companyId.toString(), companyName: listing.companyName, category: listing.category, variety: listing.variety, quantityKg: listing.quantityKg, pricePerKg: listing.pricePerKg, district: listing.district, description: listing.description, contactPhone: listing.contactPhone, isOwn: true, createdAt: listing.createdAt, updatedAt: listing.updatedAt,
-    });
-  } catch (error) {
-    console.error('Update listing error:', error);
-    return errorResponse(res, 'Error updating listing', 500, error.message);
-  }
-};
-
-/**
- * @route   DELETE /api/store/listings/:id
- * @access  Private (company/manager - own only)
- */
-exports.deleteListing = async (req, res) => {
-  try {
-    const listing = await StoreListing.findOne({
-      _id: req.params.id,
-      companyId: req.companyId,
-    });
-    if (!listing) return errorResponse(res, 'Listing not found or not authorized', 404);
-
-    listing.isActive = false;
-    await listing.save();
-
-    return successResponse(res, 'Listing deleted');
-  } catch (error) {
-    console.error('Delete listing error:', error);
-    return errorResponse(res, 'Error deleting listing', 500, error.message);
-  }
-};
+/** DELETE /api/store/listings/:id: hidden, not erased */
+exports.deleteListing = action('Error deleting listing', async (req, res) => {
+  const listing = await findOwn(req)
+  listing.isActive = false
+  await listing.save()
+  return successResponse(res, 'Listing deleted')
+})

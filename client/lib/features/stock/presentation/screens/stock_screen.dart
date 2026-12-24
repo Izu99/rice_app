@@ -37,7 +37,7 @@ class _StockScreenState extends State<StockScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       // Refresh stock data when app comes to foreground
-      context.read<StockCubit>().refreshStock();
+      context.read<StockCubit>().loadStock();
     }
   }
 
@@ -63,7 +63,7 @@ class _StockScreenState extends State<StockScreen> with WidgetsBindingObserver {
             title: SiStrings.liveStock,
             subtitle:
                 SiStrings.isSinhala ? 'Stock Overview' : 'තොග දළ විශ්ලේෂණය',
-            onRefresh: () => context.read<StockCubit>().refreshStock(),
+            onRefresh: () => context.read<StockCubit>().loadStock(),
             actions: [
               SyncStatusIndicator(
                 status: state.isSynced
@@ -73,7 +73,7 @@ class _StockScreenState extends State<StockScreen> with WidgetsBindingObserver {
               const SizedBox(width: 4),
             ],
             body: RefreshIndicator(
-              onRefresh: () => context.read<StockCubit>().refreshStock(),
+              onRefresh: () => context.read<StockCubit>().loadStock(),
               color: AppColors.primary,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -298,9 +298,9 @@ class _StockScreenState extends State<StockScreen> with WidgetsBindingObserver {
 
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
+        Expanded(
+            child: Row(
           children: [
             Container(
               padding: const EdgeInsets.all(6),
@@ -317,16 +317,18 @@ class _StockScreenState extends State<StockScreen> with WidgetsBindingObserver {
               child: Icon(icon, size: 16, color: AppColors.textSecondary),
             ),
             const SizedBox(width: 10),
-            Text(
+            Flexible(
+                child: Text(
               title,
               style: AppTextStyles.bodyMedium.copyWith(
                 fontWeight: FontWeight.w800,
                 color: const Color(0xFF1C1C2E),
                 letterSpacing: 0.2,
               ),
-            ),
+            )),
           ],
-        ),
+        )),
+        const SizedBox(width: 8),
         _buildSectionChip('${title.split(' ').first} Items'),
       ],
     );
@@ -427,78 +429,77 @@ class _StockScreenState extends State<StockScreen> with WidgetsBindingObserver {
             itemBuilder: (context, index) {
               final item = items[index];
               return Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 20),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.variety
-                                    .replaceAll('Rice - ', '')
-                                    .replaceAll('Paddy - ', ''),
-                                style: AppTextStyles.bodyLarge.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: const Color(0xFF1C1C2E),
-                                  fontSize: 16,
-                                ),
-                              ),
-                              if (item.isLowStock)
-                                Container(
-                                  margin: const EdgeInsets.only(top: 6),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.error.withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: const Text(
-                                    'LOW STOCK',
-                                    style: TextStyle(
-                                        color: AppColors.error,
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.5),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        Expanded(
-                          flex: 2,
-                          child: Text(
-                            '${item.currentBags}',
-                            textAlign: TextAlign.center,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.variety
+                                .replaceAll('Rice - ', '')
+                                .replaceAll('Paddy - ', ''),
                             style: AppTextStyles.bodyLarge.copyWith(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               color: const Color(0xFF1C1C2E),
                               fontSize: 16,
                             ),
                           ),
-                        ),
-                        Expanded(
-                          flex: 3,
-                          child: Text(
-                            '${item.currentQuantity.toStringAsFixed(1)}',
-                            textAlign: TextAlign.right,
-                            style: AppTextStyles.bodyLarge.copyWith(
-                              fontWeight: FontWeight.w900,
-                              color: accentColor,
-                              fontSize: 18,
+                          if (item.isLowStock)
+                            Container(
+                              margin: const EdgeInsets.only(top: 6),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.error.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                'LOW STOCK',
+                                style: TextStyle(
+                                    color: AppColors.error,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.5),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  );
+                    Expanded(
+                      flex: 2,
+                      child: Text(
+                        '${item.currentBags}',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.bodyLarge.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF1C1C2E),
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Text(
+                        '${item.currentQuantity.toStringAsFixed(1)}',
+                        textAlign: TextAlign.right,
+                        style: AppTextStyles.bodyLarge.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: accentColor,
+                          fontSize: 18,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
             },
           ),
         ],
       ),
     );
   }
-
 }

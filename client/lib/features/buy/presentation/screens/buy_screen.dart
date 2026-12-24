@@ -37,6 +37,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    context.read<BuyCubit>().initialize();
   }
 
   @override
@@ -62,6 +63,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
       listenWhen: (previous, current) =>
           previous.status != current.status ||
           previous.errorMessage != current.errorMessage ||
+          previous.selectedCustomer?.id != current.selectedCustomer?.id ||
           previous.editingItemIndex != current.editingItemIndex,
       listener: (context, state) {
         // Update controllers if they differ from state (e.g. changed via keypad)
@@ -72,18 +74,17 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
           _bagsController.clear();
         }
 
-        final stateWeight = state.currentWeight.toStringAsFixed(2);
-        if (_weightController.text != stateWeight && state.currentWeight > 0) {
-          _weightController.text = stateWeight;
-        } else if (state.currentWeight == 0) {
-          _weightController.clear();
+        if ((double.tryParse(_weightController.text) ?? 0) !=
+            state.currentWeight) {
+          _weightController.text = state.currentWeight > 0
+              ? state.currentWeight.toStringAsFixed(2)
+              : '';
         }
 
-        final statePrice = state.pricePerKg.toStringAsFixed(2);
-        if (_priceController.text != statePrice && state.pricePerKg > 0) {
-          _priceController.text = statePrice;
-        } else if (state.pricePerKg == 0) {
-          _priceController.clear();
+        // Never rewrite the price while it is being typed ("95." is 95).
+        if ((double.tryParse(_priceController.text) ?? 0) != state.pricePerKg) {
+          _priceController.text =
+              state.pricePerKg > 0 ? state.pricePerKg.toStringAsFixed(2) : '';
         }
 
         // Handle errors
@@ -107,19 +108,13 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
         if (state.status == BuyStatus.success && state.successMessage != null) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('✅ ${state.successMessage!}'),
+              content: Text(state.successMessage!),
               backgroundColor: AppColors.success,
               behavior: SnackBarBehavior.fixed,
               duration: const Duration(seconds: 3),
             ),
           );
-          // Reset form after showing message
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            context.read<BuyCubit>().resetForNewTransaction();
-            _bagsController.clear();
-            _weightController.clear();
-            _priceController.clear();
-          });
+          context.read<BuyCubit>().initialize();
         }
       },
       builder: (context, state) {
@@ -323,7 +318,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
               const SizedBox(width: 12),
               Expanded(
                 child: ElevatedButton(
-                  onPressed: (state.currentBags > 0 && state.currentWeight > 0)
+                  onPressed: state.canAddItem
                       ? () {
                           context.read<BuyCubit>().addToTempList();
                           _bagsController.clear();
@@ -1342,9 +1337,8 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
   Future<void> _confirmAndFinalizeStock(
       BuildContext context, BuyState state) async {
     final hasUnaddedEntry = state.currentBags > 0 || state.currentWeight > 0;
-    final hasUnlistedBatch = state.tempItems.isNotEmpty;
 
-    if (hasUnaddedEntry || hasUnlistedBatch) {
+    if (hasUnaddedEntry) {
       final confirmed = await ConfirmationDialog.show(
         context,
         title: SiStrings.unaddedItemTitle,

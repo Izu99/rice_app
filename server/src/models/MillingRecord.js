@@ -1,4 +1,6 @@
+const crypto = require('crypto')
 const mongoose = require('mongoose')
+const { localDateString } = require('../utils/dates')
 
 const MillingRecordSchema = new mongoose.Schema({
   batchNumber: {
@@ -26,6 +28,15 @@ const MillingRecordSchema = new mongoose.Schema({
     type: Number,
     required: [true, 'Input paddy bags is required'],
     min: [0, 'Input bags cannot be negative']
+  },
+  // Average cost of the paddy when it went in; the rice carries this cost on.
+  paddyCostPerKg: {
+    type: Number,
+    min: 0
+  },
+  outputRiceName: {
+    type: String,
+    trim: true
   },
   outputRiceKg: {
     type: Number,
@@ -69,6 +80,10 @@ const MillingRecordSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'StockItem'
   },
+  brokenRiceItemId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'StockItem'
+  },
   companyId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Company',
@@ -103,9 +118,8 @@ const MillingRecordSchema = new mongoose.Schema({
 
 // Indexes
 MillingRecordSchema.index({ batchNumber: 1 }, { unique: true })
-MillingRecordSchema.index({ companyId: 1 })
+MillingRecordSchema.index({ companyId: 1, millingDate: -1 })
 MillingRecordSchema.index({ paddyItemId: 1 })
-MillingRecordSchema.index({ millingDate: 1 })
 MillingRecordSchema.index({ clientId: 1 }, { unique: true, sparse: true })
 
 // Pre-save middleware to calculate actual percentage
@@ -116,12 +130,9 @@ MillingRecordSchema.pre('save', function (next) {
   next()
 })
 
-// Static method to generate batch number
-MillingRecordSchema.statics.generateBatchNumber = function (date) {
-  const dateStr = date.toISOString().slice(0, 10).replace(/-/g, '')
-  const timeStr = date.toTimeString().slice(0, 5).replace(':', '')
-  return `ML-${dateStr}-${timeStr}`
-}
+// The random end keeps two batches in the same minute apart.
+MillingRecordSchema.statics.generateBatchNumber = (date) =>
+  `ML-${localDateString(date).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`
 
 // Method to get milling summary
 MillingRecordSchema.methods.getSummary = function () {
@@ -134,7 +145,7 @@ MillingRecordSchema.methods.getSummary = function () {
     wastage: this.wastageKg,
     expectedPercentage: this.millingPercentage,
     actualPercentage: this.actualPercentage,
-    efficiency: this.actualPercentage ? (this.actualPercentage / this.millingPercentage) * 100 : 0,
+    efficiency: this.actualPercentage && this.millingPercentage ? (this.actualPercentage / this.millingPercentage) * 100 : 0,
     millingDate: this.millingDate,
     milledBy: this.milledBy
   }

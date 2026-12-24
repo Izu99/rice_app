@@ -83,6 +83,11 @@ class TransactionModel extends Equatable {
           .toList();
     }
 
+    // The server sends the id, or the whole customer in its place.
+    final customerId = json['customer_id'] ?? json['customerId'];
+    final total = _parseDouble(json['total_amount'] ?? json['totalAmount']);
+    final paid = _parseDouble(json['paid_amount'] ?? json['paidAmount']);
+
     return TransactionModel(
       id: json['transaction_id']?.toString() ??
           json['id']?.toString() ??
@@ -95,12 +100,15 @@ class TransactionModel extends Equatable {
       type: _parseTransactionType(json['transaction_type'] ?? json['type']),
       status:
           _parseTransactionStatus(json['status'] ?? json['transaction_status']),
-      customerId: (json['customer_id'] ?? json['customerId'])?.toString() ?? '',
+      customerId: customerId is Map
+          ? (customerId['_id'] ?? customerId['id'])?.toString() ?? ''
+          : customerId?.toString() ?? '',
       customerLocalId: json['customer_local_id'] is int
           ? json['customer_local_id']
           : int.tryParse(json['customer_local_id']?.toString() ?? ''),
-      customerName:
-          json['customer_name']?.toString() ?? json['customerName']?.toString(),
+      customerName: json['customer_name']?.toString() ??
+          json['customerName']?.toString() ??
+          (customerId is Map ? customerId['name']?.toString() : null),
       customerPhone: json['customer_phone']?.toString() ??
           json['customerPhone']?.toString(),
       companyId:
@@ -113,7 +121,11 @@ class TransactionModel extends Equatable {
       paidAmount: _parseDouble(json['paid_amount'] ?? json['paidAmount']),
       dueAmount: _parseDouble(json['due_amount'] ?? json['balance'] ?? 0.0),
       paymentStatus:
-          _parsePaymentStatus(json['payment_status'] ?? json['paymentStatus']),
+          paid <= 0
+              ? PaymentStatus.pending
+              : paid < total
+                  ? PaymentStatus.partial
+                  : PaymentStatus.completed,
       paymentMethod: (json['payment_method'] ?? json['paymentMethod']) != null
           ? _parsePaymentMethod(json['payment_method'] ?? json['paymentMethod'])
           : null,
@@ -151,6 +163,7 @@ class TransactionModel extends Equatable {
       'transaction_number': transactionNumber,
       'transaction_type': type.name,
       'status': status.name,
+      'customer_id': customerId,
       'customer_local_id': customerLocalId,
       'customer_name': customerName,
       'customer_phone': customerPhone,
@@ -204,9 +217,9 @@ class TransactionModel extends Equatable {
       'discount': discount,
       'totalAmount': totalAmount,
       'paidAmount': paidAmount,
-      'paymentMethod': paymentMethod?.name ?? 'cash',
+      'paymentMethod': paymentMethod?.value ?? 'cash',
       'notes': notes,
-      'transactionDate': transactionDate.toIso8601String(),
+      'transactionDate': transactionDate.toUtc().toIso8601String(),
     };
   }
 
@@ -254,6 +267,7 @@ class TransactionModel extends Equatable {
 
   /// Create new buy transaction
   factory TransactionModel.createBuy({
+    required String id,
     required String transactionNumber,
     required String customerId,
     int? customerLocalId,
@@ -264,6 +278,8 @@ class TransactionModel extends Equatable {
     String? createdByName,
     List<TransactionItemModel> items = const [],
     double discount = 0.0,
+    double paidAmount = 0.0,
+    PaymentMethod? paymentMethod,
     String? notes,
   }) {
     final now = DateTime.now();
@@ -274,7 +290,7 @@ class TransactionModel extends Equatable {
     final totalAmount = subtotal - discount;
 
     return TransactionModel(
-      id: 'TXN_BUY_${now.millisecondsSinceEpoch}',
+      id: id,
       transactionNumber: transactionNumber,
       type: TransactionType.buy,
       status: TransactionStatus.pending,
@@ -287,7 +303,9 @@ class TransactionModel extends Equatable {
       subtotal: subtotal,
       discount: discount,
       totalAmount: totalAmount,
-      dueAmount: totalAmount,
+      paidAmount: paidAmount,
+      dueAmount: totalAmount - paidAmount,
+      paymentMethod: paymentMethod,
       notes: notes,
       createdBy: createdBy,
       createdByName: createdByName,
@@ -299,6 +317,7 @@ class TransactionModel extends Equatable {
 
   /// Create new sell transaction
   factory TransactionModel.createSell({
+    required String id,
     required String transactionNumber,
     required String customerId,
     int? customerLocalId,
@@ -309,6 +328,8 @@ class TransactionModel extends Equatable {
     String? createdByName,
     List<TransactionItemModel> items = const [],
     double discount = 0.0,
+    double paidAmount = 0.0,
+    PaymentMethod? paymentMethod,
     String? notes,
   }) {
     final now = DateTime.now();
@@ -319,7 +340,7 @@ class TransactionModel extends Equatable {
     final totalAmount = subtotal - discount;
 
     return TransactionModel(
-      id: 'TXN_SELL_${now.millisecondsSinceEpoch}',
+      id: id,
       transactionNumber: transactionNumber,
       type: TransactionType.sell,
       status: TransactionStatus.pending,
@@ -332,7 +353,9 @@ class TransactionModel extends Equatable {
       subtotal: subtotal,
       discount: discount,
       totalAmount: totalAmount,
-      dueAmount: totalAmount,
+      paidAmount: paidAmount,
+      dueAmount: totalAmount - paidAmount,
+      paymentMethod: paymentMethod,
       notes: notes,
       createdBy: createdBy,
       createdByName: createdByName,
@@ -634,7 +657,7 @@ class TransactionModel extends Equatable {
   static DateTime? _parseDateTime(dynamic value) {
     if (value == null) return null;
     if (value is DateTime) return value;
-    if (value is String) return DateTime.tryParse(value);
+    if (value is String) return DateTime.tryParse(value)?.toLocal();
     return null;
   }
 

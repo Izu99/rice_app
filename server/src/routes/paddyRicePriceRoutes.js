@@ -7,6 +7,7 @@ const paddyRicePriceController = require("../controllers/paddyRicePriceControlle
 
 // All routes require authentication
 router.use(auth);
+require("../utils/idParam")(router);
 
 /**
  * @route   POST /api/paddy-rice-price

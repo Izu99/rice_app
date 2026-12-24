@@ -13,7 +13,7 @@ abstract class AppException implements Exception {
   });
 
   @override
-  String toString() => '$runtimeType: $message';
+  String toString() => message;
 }
 
 // ==================== SERVER EXCEPTIONS ====================

@@ -167,6 +167,7 @@ abstract class StockRepository {
     required DateTime millingDate,
     double? outputRiceKg,
     int? outputRiceBags,
+    double? brokenRiceKg,
     String? outputRiceName,
     String? status,
     String? clientId,

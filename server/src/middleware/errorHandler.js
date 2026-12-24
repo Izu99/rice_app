@@ -1,32 +1,10 @@
-const errorHandler = (err, req, res, next) => {
-  let error = { ...err }
-  error.message = err.message
+const { errorResponse, handleError } = require('../utils/responseHandler')
 
-  // Log to console for dev
-  console.error(err)
-
-  // Mongoose bad ObjectId
-  if (err.name === 'CastError') {
-    const message = `Resource not found with id of ${err.value}`
-    error = { statusCode: 404, message }
-  }
-
-  // Mongoose duplicate key
-  if (err.code === 11000) {
-    const message = 'Duplicate field value entered'
-    error = { statusCode: 400, message }
-  }
-
-  // Mongoose validation error
-  if (err.name === 'ValidationError') {
-    const message = Object.values(err.errors).map(val => val.message)
-    error = { statusCode: 400, message }
-  }
-
-  res.status(error.statusCode || 500).json({
-    success: false,
-    error: error.message || 'Server Error'
-  })
+// eslint-disable-next-line no-unused-vars
+module.exports = (err, req, res, next) => {
+  if (res.headersSent) return next(err)
+  // Bad JSON or a body over the size limit
+  if (err.type === 'entity.too.large') return errorResponse(res, 'The request is too large', 413)
+  if (err.type && err.status >= 400 && err.status < 500) return errorResponse(res, 'The request could not be read', 400)
+  return handleError(res, err, 'Server error')
 }
-
-module.exports = errorHandler

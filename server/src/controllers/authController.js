@@ -1,576 +1,141 @@
-const User = require('../models/User')
-const Company = require('../models/Company')
+const bcrypt = require('bcryptjs')
 const { OAuth2Client } = require('google-auth-library')
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID)
-const { validationResult } = require('express-validator')
-const { errorResponse, successResponse } = require('../utils/responseHandler')
-const crypto = require('crypto')
-const mongoose = require('mongoose')
+const User = require('../models/User')
+const { action, successResponse } = require('../utils/responseHandler')
+const { AppError, text } = require('../utils/validate')
+const { phoneVariants } = require('../utils/phone')
+const { readEmail, readPassword, userView, createCompanyWithOwner } = require('../utils/accounts')
 
-/**
- * @desc    Login user
- * @route   POST /api/auth/login
- * @access  Public
- */
-exports.login = async (req, res) => {
+// The app's own "web client" id. It is public: it is built into every APK.
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID ||
+  '816656670559-ucfdqo2gn4h9gst50rtfi9sjlm8428ja.apps.googleusercontent.com'
+const google = new OAuth2Client(GOOGLE_CLIENT_ID)
+
+// Compared when the account is unknown, so that a wrong account and a wrong
+// password take the same time.
+const NOBODY = bcrypt.hashSync('no such account', 12)
+
+const session = (user) => ({
+  user: userView(user),
+  token: user.generateAuthToken(),
+  expiresIn: process.env.JWT_EXPIRE || '24h'
+})
+
+const recordLogin = (user) => User.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } })
+
+/** POST /api/auth/login (public) */
+exports.login = action('Error logging in', async (req, res) => {
+  const email = text(req.body.email, 'Email', { max: 150 })
+  const phone = text(req.body.phone, 'Phone number', { max: 30 })
+  const password = req.body.password
+  if (!email && !phone) throw new AppError('Email or phone number is required')
+  if (typeof password !== 'string' || !password) throw new AppError('Password is required')
+
+  const user = await User.findOne(email
+    ? { email: email.toLowerCase() }
+    : { phone: { $in: phoneVariants(phone) } }
+  ).select('+password').populate('companyId', 'name status')
+
+  const matches = await bcrypt.compare(password, user ? user.password : NOBODY)
+  if (!user || !matches) throw new AppError('Wrong phone, email or password', 401)
+
+  const blocked = user.loginBlockedReason()
+  if (blocked) throw new AppError(blocked, 403)
+
+  await recordLogin(user)
+  return successResponse(res, 'Login successful', session(user))
+})
+
+/** POST /api/auth/google (public) */
+exports.googleLogin = action('Google login failed', async (req, res) => {
+  const idToken = text(req.body.idToken, 'Google ID token', { max: 5000, required: true })
+
+  let payload
   try {
-    // Check for validation errors
-    const errors = validationResult(req)
-    if (!errors.isEmpty()) {
-      return errorResponse(res, 'Validation failed', 400, errors.array())
-    }
-
-    const { email, phone, password } = req.body
-
-    // Validate that either email or phone is provided
-    if (!email && !phone) {
-      return errorResponse(res, 'Either email or phone number is required', 400)
-    }
-
-    // Find user by email or phone and include password
-    const query = email ? { email } : { phone }
-    const user = await User.findOne(query).select('+password').populate('companyId', 'name status')
-
-    if (!user) {
-      return errorResponse(res, 'Invalid credentials', 401)
-    }
-
-    // Check if account is active
-    if (!user.isActive) {
-      return errorResponse(res, 'Your account has been deactivated. Please contact support.', 403)
-    }
-
-    // For company users, check if company is active
-    if (user.role !== 'admin' && user.companyId && user.companyId.status !== 'active') {
-      return errorResponse(res, 'Your company account is not active. Please contact support.', 403)
-    }
-
-    // Verify password
-    const isPasswordValid = await user.comparePassword(password)
-
-    if (!isPasswordValid) {
-      return errorResponse(res, 'Invalid credentials', 401)
-    }
-
-    // Update last login time
-    user.lastLoginAt = new Date()
-    await user.save({ validateBeforeSave: false })
-
-    // Generate JWT token
-    const token = user.generateAuthToken()
-
-    // Prepare user data (exclude sensitive fields)
-    const userData = {
-      id: user._id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      companyId: user.companyId?._id || null,
-      company: user.companyId
-        ? {
-            id: user.companyId._id,
-            name: user.companyId.name,
-            status: user.companyId.status
-          }
-        : null
-    }
-
-    return successResponse(res, 'Login successful', {
-      user: userData,
-      token,
-      expiresIn: process.env.JWT_EXPIRE || 86400
-    })
+    const ticket = await google.verifyIdToken({ idToken, audience: GOOGLE_CLIENT_ID })
+    payload = ticket.getPayload()
   } catch (error) {
-    console.error('Login Error:', error)
-    return errorResponse(res, 'Error logging in', 500, error.message)
+    console.error('Google token refused:', error.message)
+    throw new AppError('Google login could not be checked. Please try again.', 401)
   }
-}
-
-/**
- * @desc    Login with Google OAuth
- * @route   POST /api/auth/google
- * @access  Public
- */
-exports.googleLogin = async (req, res) => {
-  try {
-    const { idToken } = req.body
-
-    if (!idToken) {
-      return errorResponse(res, 'Google ID Token is required', 400)
-    }
-
-    // Verify Google ID Token
-    const ticket = await client.verifyIdToken({
-      idToken,
-      audience: process.env.GOOGLE_CLIENT_ID
-    })
-
-    const payload = ticket.getPayload()
-    const { email, name, sub: googleId } = payload
-
-    // Find user by email
-    let user = await User.findOne({ email }).populate('companyId', 'name status')
-
-    // If user doesn't exist, deny access (no auto-registration)
-    if (!user) {
-      console.log('Google login attempt for non-existent account:', email)
-      return errorResponse(res, 'Account not found. Please register manually first.', 401)
-    }
-
-    // Link Google ID if it's not already set
-    if (!user.googleId) {
-      console.log('Linking Google ID to existing user account:', email)
-      user.googleId = googleId
-    }
-
-    // Update last login
-    user.lastLoginAt = new Date()
-    await user.save({ validateBeforeSave: false })
-
-    // Generate JWT
-    const token = user.generateAuthToken()
-
-    // Set HTTP-Only Cookie
-    const cookieOptions = {
-      expires: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24h
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'Strict'
-    }
-
-    res.cookie('token', token, cookieOptions)
-
-    const userData = {
-      id: user._id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      companyId: user.companyId?._id || null,
-      company: user.companyId
-        ? {
-            id: user.companyId._id,
-            name: user.companyId.name,
-            status: user.companyId.status
-          }
-        : null
-    }
-
-    return successResponse(res, 'Google login successful', {
-      user: userData,
-      token // Still returning token for mobile clients that don't auto-handle cookies
-    })
-  } catch (error) {
-    console.error('Google Login Error:', error)
-    return errorResponse(res, 'Authentication failed', 401, error.message)
+  if (!payload.email || !payload.email_verified) {
+    throw new AppError('This Google account has no verified email', 401)
   }
-}
 
-/**
- * @desc    Refresh JWT token
- * @route   POST /api/auth/refresh-token
- * @access  Private
- */
-exports.refreshToken = async (req, res) => {
-  try {
-    // User is already attached to req by auth middleware
-    const user = await User.findById(req.user.id)
-
-    if (!user) {
-      return errorResponse(res, 'User not found', 404)
-    }
-
-    // Check if account is still active
-    if (!user.isActive) {
-      return errorResponse(res, 'Account is deactivated', 403)
-    }
-
-    // Generate new token
-    const token = user.generateAuthToken()
-
-    return successResponse(res, 'Token refreshed successfully', {
-      token,
-      expiresIn: process.env.JWT_EXPIRE || 86400
-    })
-  } catch (error) {
-    console.error('Refresh Token Error:', error)
-    return errorResponse(res, 'Error refreshing token', 500, error.message)
+  const user = await User.findOne({ email: payload.email.toLowerCase() }).populate('companyId', 'name status')
+  if (!user) throw new AppError('Account not found. Please register first.', 401)
+  if (user.googleId && user.googleId !== payload.sub) {
+    throw new AppError('This account is linked to another Google account', 401)
   }
-}
+  const blocked = user.loginBlockedReason()
+  if (blocked) throw new AppError(blocked, 403)
 
-/**
- * @desc    Logout user
- * @route   POST /api/auth/logout
- * @access  Private
- */
-exports.logout = async (req, res) => {
-  try {
-    // In a stateless JWT system, logout is handled client-side
-    // If using token blacklist, would add token to blacklist here
+  if (!user.googleId) await User.updateOne({ _id: user._id }, { $set: { googleId: payload.sub } })
+  await recordLogin(user)
+  return successResponse(res, 'Google login successful', session(user))
+})
 
-    return successResponse(res, 'Logged out successfully')
-  } catch (error) {
-    console.error('Logout Error:', error)
-    return errorResponse(res, 'Error logging out', 500, error.message)
+const currentUser = (req) => User.findById(req.user.id).populate('companyId', 'name status')
+
+/** POST /api/auth/refresh-token: a new token while the present one still works */
+exports.refreshToken = action('Error refreshing login', async (req, res) => {
+  return successResponse(res, 'Login refreshed', session(await currentUser(req)))
+})
+
+/** POST /api/auth/logout: the app forgets its token */
+exports.logout = (req, res) => successResponse(res, 'Logged out successfully')
+
+/** GET /api/auth/me */
+exports.getMe = action('Error loading your profile', async (req, res) => {
+  return successResponse(res, 'User profile retrieved successfully', { user: userView(await currentUser(req)) })
+})
+
+/** PUT /api/auth/me */
+exports.updateMe = action('Error saving your profile', async (req, res) => {
+  const user = await currentUser(req)
+  const name = text(req.body.name, 'Name', { max: 100 })
+  const email = readEmail(req.body.email)
+  if (name) user.name = name
+  if (email && email !== user.email) {
+    if (await User.exists({ email, _id: { $ne: user._id } })) {
+      throw new AppError('This email already has an account', 409)
+    }
+    user.email = email
+    user.googleId = undefined
   }
-}
+  await user.save()
+  return successResponse(res, 'Profile saved', { user: userView(user) })
+})
 
-/**
- * @desc    Get current user profile
- * @route   GET /api/auth/me
- * @access  Private
- */
-exports.getMe = async (req, res) => {
-  try {
-    const user = await User.findById(req.user.id).populate('companyId', 'name status')
+/** POST /api/auth/register (public): the company waits for approval */
+exports.register = action('Error registering company', async (req, res) => {
+  const { company } = await createCompanyWithOwner(req.body, { status: 'pending' })
+  return successResponse(res, 'Company registered. It can be used after approval.', {
+    id: company._id,
+    name: company.name,
+    ownerName: company.ownerName,
+    phone: company.phone,
+    address: company.address,
+    district: company.district,
+    status: company.status,
+    createdAt: company.createdAt,
+    updatedAt: company.updatedAt
+  }, 201)
+})
 
-    if (!user) {
-      return errorResponse(res, 'User not found', 404)
-    }
+/** POST /api/auth/change-password */
+exports.changePassword = action('Error changing password', async (req, res) => {
+  const current = req.body.currentPassword || req.body.current_password
+  const next = readPassword(req.body.newPassword || req.body.new_password, 'New password')
+  if (typeof current !== 'string' || !current) throw new AppError('Current password is required')
 
-    const userData = {
-      id: user._id,
-      email: user.email,
-      phone: user.phone,
-      name: user.name,
-      role: user.role,
-      companyId: user.companyId?._id || null,
-      company: user.companyId
-        ? {
-            id: user.companyId._id,
-            name: user.companyId.name,
-            status: user.companyId.status
-          }
-        : null
-    }
+  const user = await currentUser(req).select('+password')
+  // 400 and not 401: the login itself is fine, so the app must not log out.
+  if (!await user.comparePassword(current)) throw new AppError('Current password is incorrect')
+  if (current === next) throw new AppError('Choose a password different from the current one')
 
-    return successResponse(res, 'User profile retrieved successfully', { user: userData })
-  } catch (error) {
-    console.error('Get Me Error:', error)
-    return errorResponse(res, 'Error retrieving user profile', 500, error.message)
-  }
-}
-
-/**
- * @desc    Request password reset
- * @route   POST /api/auth/forgot-password
- * @access  Public
- */
-exports.forgotPassword = async (req, res) => {
-  try {
-    const errors = validationResult(req)
-    if (!errors.isEmpty()) {
-      return errorResponse(res, 'Validation failed', 400, errors.array())
-    }
-
-    const { email } = req.body
-
-    const user = await User.findOne({ email })
-
-    if (!user) {
-      // Don't reveal if email exists or not for security
-      return successResponse(res, 'If an account with that email exists, a password reset link has been sent.')
-    }
-
-    // Generate reset token
-    const resetToken = crypto.randomBytes(32).toString('hex')
-
-    // Hash token before saving
-    const hashedToken = crypto.createHash('sha256').update(resetToken).digest('hex')
-
-    // Set token and expiry (1 hour)
-    user.passwordResetToken = hashedToken
-    user.passwordResetExpires = Date.now() + 60 * 60 * 1000 // 1 hour
-
-    await user.save({ validateBeforeSave: false })
-
-    // TODO: Send email with reset link
-    // For now, just return success (in production, send email)
-    console.log(`Password reset token for ${email}: ${resetToken}`)
-
-    return successResponse(res, 'If an account with that email exists, a password reset link has been sent.')
-  } catch (error) {
-    console.error('Forgot Password Error:', error)
-    return errorResponse(res, 'Error processing password reset request', 500, error.message)
-  }
-}
-
-/**
- * @desc    Reset password with token
- * @route   POST /api/auth/reset-password
- * @access  Public
- */
-exports.resetPassword = async (req, res) => {
-  try {
-    const errors = validationResult(req)
-    if (!errors.isEmpty()) {
-      return errorResponse(res, 'Validation failed', 400, errors.array())
-    }
-
-    const { token, newPassword } = req.body
-
-    // Hash the token to compare with stored hash
-    const hashedToken = crypto.createHash('sha256').update(token).digest('hex')
-
-    // Find user with valid reset token
-    const user = await User.findOne({
-      passwordResetToken: hashedToken,
-      passwordResetExpires: { $gt: Date.now() }
-    })
-
-    if (!user) {
-      return errorResponse(res, 'Invalid or expired reset token', 400)
-    }
-
-    // Update password
-    user.password = newPassword
-    user.passwordResetToken = undefined
-    user.passwordResetExpires = undefined
-
-    await user.save()
-
-    return successResponse(res, 'Password reset successful')
-  } catch (error) {
-    console.error('Reset Password Error:', error)
-    return errorResponse(res, 'Error resetting password', 500, error.message)
-  }
-}
-
-/**
- * @desc    Register new company and admin user (Public registration)
- * @route   POST /api/auth/register
- * @access  Public
- */
-exports.register = async (req, res) => {
-  const session = await mongoose.startSession()
-  session.startTransaction()
-
-  try {
-    const errors = validationResult(req)
-    if (!errors.isEmpty()) {
-      return errorResponse(res, 'Validation failed', 400, errors.array())
-    }
-
-    const {
-      name,
-      ownerName,
-      email,
-      phone,
-      address,
-      registrationNumber,
-      password
-    } = req.body
-
-    // For Sri Lankan systems, use phone as primary login method
-    // Email is optional, phone is required for login
-
-    // Check if email already exists
-    if (email) {
-      const existingCompany = await Company.findOne({ email }).session(session)
-      if (existingCompany) {
-        return errorResponse(res, 'Company with this email already exists', 409)
-      }
-    }
-
-    // Check if phone already exists
-    const existingPhone = await Company.findOne({ phone }).session(session)
-    if (existingPhone) {
-      return errorResponse(res, 'Company with this phone number already exists', 409)
-    }
-
-    // Create company
-    const company = await Company.create([{
-      name,
-      ownerName,
-      email,
-      phone,
-      address,
-      registrationNumber,
-      status: 'active' // Auto-approve for self-registration
-    }], { session })
-
-    // Create admin user for the company (using phone as primary login)
-    const adminUser = await User.create([{
-      email: email || `${phone}@temp.com`, // Optional email, use temp if not provided
-      phone, // Phone is the primary login method
-      password, // Will be hashed by pre-save middleware
-      name: ownerName,
-      role: 'admin', // Company admin, not super admin
-      companyId: company[0]._id,
-      isActive: true,
-      isEmailVerified: true
-    }], { session })
-
-    await session.commitTransaction()
-
-    // Generate JWT token for immediate login
-    const token = adminUser[0].generateAuthToken()
-
-    // Prepare user data (exclude sensitive fields)
-    const userData = {
-      id: adminUser[0]._id,
-      email: adminUser[0].email,
-      name: adminUser[0].name,
-      role: adminUser[0].role,
-      companyId: company[0]._id,
-      company: {
-        id: company[0]._id,
-        name: company[0].name,
-        status: company[0].status
-      }
-    }
-
-    return successResponse(res, 'Company registered successfully', {
-      user: userData,
-      token,
-      expiresIn: process.env.JWT_EXPIRE || 86400
-    }, 201)
-  } catch (error) {
-    await session.abortTransaction()
-    console.error('Register Company Error:', error)
-
-    // Handle duplicate key errors
-    if (error.code === 11000) {
-      const field = Object.keys(error.keyPattern)[0]
-      return errorResponse(res, `Company with this ${field} already exists`, 409)
-    }
-
-    return errorResponse(res, 'Error registering company', 500, error.message)
-  } finally {
-    session.endSession()
-  }
-}
-
-/**
- * @desc    Create admin user for existing company
- * @route   POST /api/auth/create-admin
- * @access  Public (temporary - for setup)
- */
-exports.createAdminForCompany = async (req, res) => {
-  try {
-    const errors = validationResult(req)
-    if (!errors.isEmpty()) {
-      return errorResponse(res, 'Validation failed', 400, errors.array())
-    }
-
-    const {
-      companyId,
-      name,
-      phone,
-      email,
-      password
-    } = req.body
-
-    // Check if company exists
-    const company = await Company.findById(companyId)
-    if (!company) {
-      return errorResponse(res, 'Company not found', 404)
-    }
-
-    // Check if admin user already exists for this company
-    const existingAdmin = await User.findOne({
-      companyId,
-      role: 'admin'
-    })
-
-    if (existingAdmin) {
-      return errorResponse(res, 'Admin user already exists for this company', 409)
-    }
-
-    // Check if phone or email already exists
-    const existingUser = await User.findOne({
-      $or: [
-        { phone },
-        { email }
-      ]
-    })
-
-    if (existingUser) {
-      return errorResponse(res, 'User with this phone or email already exists', 409)
-    }
-
-    // Create admin user
-    const adminUser = await User.create({
-      email: email || `${phone}@temp.com`,
-      phone,
-      password,
-      name,
-      role: 'admin',
-      companyId,
-      isActive: true,
-      isEmailVerified: true
-    })
-
-    // Update company user count
-    company.currentUsers = (company.currentUsers || 0) + 1
-    await company.save()
-
-    // Generate JWT token
-    const token = adminUser.generateAuthToken()
-
-    const userData = {
-      id: adminUser._id,
-      email: adminUser.email,
-      name: adminUser.name,
-      role: adminUser.role,
-      companyId: adminUser.companyId,
-      company: {
-        id: company._id,
-        name: company.name,
-        status: company.status
-      }
-    }
-
-    return successResponse(res, 'Admin user created successfully', {
-      user: userData,
-      token,
-      expiresIn: process.env.JWT_EXPIRE || 86400
-    }, 201)
-  } catch (error) {
-    console.error('Create Admin Error:', error)
-
-    if (error.code === 11000) {
-      return errorResponse(res, 'User with this phone or email already exists', 409)
-    }
-
-    return errorResponse(res, 'Error creating admin user', 500, error.message)
-  }
-}
-
-/**
- * @desc    Change password for authenticated user
- * @route   POST /api/auth/change-password
- * @access  Private
- */
-exports.changePassword = async (req, res) => {
-  try {
-    const errors = validationResult(req)
-    if (!errors.isEmpty()) {
-      return errorResponse(res, 'Validation failed', 400, errors.array())
-    }
-
-    const { currentPassword, newPassword } = req.body
-
-    // Get user with password
-    const user = await User.findById(req.user.id).select('+password')
-
-    if (!user) {
-      return errorResponse(res, 'User not found', 404)
-    }
-
-    // Verify current password
-    const isPasswordValid = await user.comparePassword(currentPassword)
-
-    if (!isPasswordValid) {
-      return errorResponse(res, 'Current password is incorrect', 401)
-    }
-
-    // Update password
-    user.password = newPassword
-    await user.save()
-
-    return successResponse(res, 'Password changed successfully')
-  } catch (error) {
-    console.error('Change Password Error:', error)
-    return errorResponse(res, 'Error changing password', 500, error.message)
-  }
-}
+  user.password = next
+  await user.save()
+  // Every other device is logged out; this one goes on with the new token.
+  return successResponse(res, 'Password changed successfully', session(user))
+})

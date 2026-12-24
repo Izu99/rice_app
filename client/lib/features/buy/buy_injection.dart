@@ -109,7 +109,6 @@ class BuyInjection {
     _sl.registerLazySingleton<BuyCubit>(
       () => BuyCubit(
         transactionRepository: _sl<TransactionRepository>(),
-        customerRepository: _sl<CustomerRepository>(),
         authRepository: _sl<AuthRepository>(),
         stockRepository: _sl<StockRepository>(),
       ),

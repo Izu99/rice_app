@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/constants/enums.dart';
 import '../../../../core/constants/si_strings.dart';
 import '../../../../core/constants/districts.dart';
 import '../../../../core/shared_widgets/confirmation_dialog.dart';
@@ -234,18 +235,11 @@ class _ProfileScreenState extends State<ProfileScreen>
     );
   }
 
-  String _getRoleDisplayName(dynamic role) {
-    if (role == null) return SiStrings.roleOperator;
-    final roleStr = role.toString().split('.').last;
-    switch (roleStr) {
-      case 'admin':
-        return SiStrings.roleAdmin;
-      case 'operator':
-        return SiStrings.roleOperator;
-      default:
-        return SiStrings.roleOperator;
-    }
-  }
+  String _getRoleDisplayName(UserRole? role) => role == null
+      ? ''
+      : SiStrings.isSinhala
+          ? role.sinhalaName
+          : role.displayName;
 
   Widget _buildAvatarPlaceholder(dynamic user) {
     return Center(
@@ -457,6 +451,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     final websiteController =
         TextEditingController(text: state.company?.website);
     String? selectedDistrict = state.company?.district;
+    // Only the owner may change the company; others see their own details.
+    final isOwner = state.user?.role == UserRole.company;
 
     showDialog(
       context: context,
@@ -506,6 +502,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                           Icons.email_outlined,
                           keyboardType: TextInputType.emailAddress),
 
+                      if (isOwner) ...[
                       const SizedBox(height: 24),
                       _buildDialogSectionTitle(SiStrings.companyInfo),
                       const SizedBox(height: 16),
@@ -569,6 +566,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                       _buildDialogField(websiteController, SiStrings.website,
                           Icons.language_outlined,
                           keyboardType: TextInputType.url),
+                      ],
                       const SizedBox(height: 20),
                     ],
                   ),
@@ -593,12 +591,12 @@ class _ProfileScreenState extends State<ProfileScreen>
                               name: nameController.text,
                               email: emailController.text,
                             );
+                        if (!isOwner) return;
                         context.read<ProfileCubit>().updateCompany(
                               name: companyNameController.text,
                               phone: phoneController.text,
                               address: addressController.text,
                               secondaryPhone: secondaryPhoneController.text,
-                              email: emailController.text,
                               district: selectedDistrict,
                               registrationNumber: regNoController.text,
                               taxNumber: taxNoController.text,
@@ -809,6 +807,16 @@ class _ProfileScreenState extends State<ProfileScreen>
                                     );
                                     return;
                                   }
+                                  if (newController.text.length < 8) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content:
+                                            Text(SiStrings.passwordTooShort),
+                                        backgroundColor: AppColors.error,
+                                      ),
+                                    );
+                                    return;
+                                  }
                                   context.read<ProfileCubit>().changePassword(
                                         currentPassword: currentController.text,
                                         newPassword: newController.text,
@@ -901,9 +909,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                         fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),
-                  _buildLanguageTile('🇺🇸', 'English', 'en', dialogContext),
+                  _buildLanguageTile('EN', 'English', 'en', dialogContext),
                   const SizedBox(height: 8),
-                  _buildLanguageTile('🇱🇰', 'සිංහල', 'si', dialogContext),
+                  _buildLanguageTile('සිං', 'සිංහල', 'si', dialogContext),
                 ],
               ),
             ),

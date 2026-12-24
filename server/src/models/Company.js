@@ -22,7 +22,7 @@ const CompanySchema = new mongoose.Schema(
 			trim: true,
 			validate: {
 				validator: function (v) {
-					return /^\w+([-.]?\w+)*@\w+([-.]?\w+)*(\.\w{2,3})+$/.test(v);
+					return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 				},
 				message: "Please enter a valid email",
 			},
@@ -152,7 +152,7 @@ const CompanySchema = new mongoose.Schema(
 		createdBy: {
 			type: mongoose.Schema.Types.ObjectId,
 			ref: "User",
-			required: [true, "Created by is required"],
+			// Empty when the company registered itself.
 		},
 	},
 	{
@@ -161,9 +161,6 @@ const CompanySchema = new mongoose.Schema(
 );
 
 // Indexes
-CompanySchema.index({ email: 1 }, { unique: true });
-CompanySchema.index({ phone: 1 }, { unique: true });
-CompanySchema.index({ registrationNumber: 1 }, { unique: true, sparse: true });
 CompanySchema.index({ status: 1 });
 CompanySchema.index({ district: 1 });
 

@@ -9,10 +9,7 @@ import '../../models/customer_model.dart';
 
 abstract class CustomerRemoteDataSource {
   /// Get all customers from server
-  Future<List<CustomerModel>> getAllCustomers({
-    int page = 1,
-    int limit = 50,
-  });
+  Future<List<CustomerModel>> getAllCustomers();
 
   /// Get customer by ID from server
   Future<CustomerModel> getCustomerById(String id);
@@ -86,40 +83,16 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
   }
 
   @override
-  Future<List<CustomerModel>> getAllCustomers({
-    int page = 1,
-    int limit = 50,
-  }) async {
+  Future<List<CustomerModel>> getAllCustomers() async {
     try {
-      final either = await apiService.get(
-        ApiEndpoints.customers,
-        queryParameters: {
-          'page': page.toString(),
-          'limit': limit.toString(),
-        },
-      );
-
-      return either.fold(
-        (failure) => throw _mapFailureToException(failure),
-        (response) {
-          if (response.success && response.data != null) {
-            final List<dynamic> customersJson =
-                response.data['customers'] ?? response.data;
-            return customersJson
-                .map((json) =>
-                    CustomerModel.fromJson(json as Map<String, dynamic>))
-                .toList();
-          }
-
-          throw ServerException(
-            message: response.message ?? 'Failed to fetch customers',
-            statusCode: response.statusCode,
-          );
-        },
-      );
+      final rows =
+          await apiService.getAllRows(ApiEndpoints.customers, 'customers');
+      return rows.map(CustomerModel.fromJson).toList();
+    } on Failure catch (failure) {
+      throw _mapFailureToException(failure);
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -155,7 +128,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -204,7 +177,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -240,7 +213,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -289,7 +262,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on ValidationException {
       rethrow;
@@ -346,7 +319,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on ValidationException {
       rethrow;
@@ -384,7 +357,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } on NotFoundException {
       rethrow;
@@ -486,7 +459,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -524,7 +497,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(
@@ -600,7 +573,7 @@ class CustomerRemoteDataSourceImpl implements CustomerRemoteDataSource {
       );
     } on SocketException {
       throw NetworkException();
-    } on ServerException {
+    } on AppException {
       rethrow;
     } catch (e) {
       throw ServerException(

@@ -1,410 +1,155 @@
-const Company = require("../models/Company");
-const User = require("../models/User");
-const Transaction = require("../models/Transaction");
-const { validationResult } = require("express-validator");
-const { errorResponse, successResponse } = require("../utils/responseHandler");
-const mongoose = require("mongoose");
+const Company = require('../models/Company')
+const User = require('../models/User')
+const Transaction = require('../models/Transaction')
+const Customer = require('../models/Customer')
+const StockItem = require('../models/StockItem')
+const Expense = require('../models/Expense')
+const MillingRecord = require('../models/MillingRecord')
+const { action, successResponse } = require('../utils/responseHandler')
+const { AppError, escapeRegex, paging, sorting, num } = require('../utils/validate')
+const { startOfDay, addDays } = require('../utils/dates')
+const { readPassword, publicEmail, createCompanyWithOwner } = require('../utils/accounts')
+const companyView = require('../utils/companyView')
+const applyCompanyUpdate = require('../utils/companyUpdate')
+
+const STATUSES = ['pending', 'active', 'inactive', 'suspended']
+
+const findCompany = async (id) => {
+  const company = await Company.findById(id)
+  if (!company) throw new AppError('Company not found', 404)
+  return company
+}
+
+const readStatus = (status) => {
+  if (!STATUSES.includes(status)) throw new AppError('Invalid company status')
+  return status
+}
+
+/** GET /api/admin/dashboard */
+exports.getDashboard = action('Error loading dashboard', async (req, res) => {
+  const today = startOfDay()
+  const [byStatus, totalUsers, totalTransactionsToday, recentCompanies] = await Promise.all([
+    Company.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    User.countDocuments({ companyId: { $ne: null } }),
+    Transaction.countDocuments({ createdAt: { $gte: today, $lt: addDays(today, 1) } }),
+    Company.find().sort({ createdAt: -1 }).limit(5).select('name status createdAt').lean()
+  ])
+  const count = (status) => byStatus.find(s => s._id === status)?.count || 0
+  return successResponse(res, 'Dashboard statistics retrieved successfully', {
+    totalCompanies: byStatus.reduce((sum, s) => sum + s.count, 0),
+    activeCompanies: count('active'),
+    pendingCompanies: count('pending'),
+    inactiveCompanies: count('inactive') + count('suspended'),
+    totalUsers,
+    totalTransactionsToday,
+    recentCompanies
+  })
+})
+
+/** GET /api/admin/companies */
+exports.getCompanies = action('Error loading companies', async (req, res) => {
+  const { page, limit, skip } = paging(req.query, 200)
+  const query = {}
+  if (req.query.status) query.status = readStatus(req.query.status)
+  if (req.query.search) {
+    const like = { $regex: escapeRegex(req.query.search), $options: 'i' }
+    query.$or = [{ name: like }, { email: like }, { phone: like }]
+  }
+  const [companies, total] = await Promise.all([
+    Company.find(query).sort(sorting(req.query, ['createdAt', 'name', 'status'], 'createdAt')).skip(skip).limit(limit),
+    Company.countDocuments(query)
+  ])
+  return successResponse(res, 'Companies retrieved successfully', {
+    companies: companies.map(companyView),
+    pagination: { total, page, limit, pages: Math.ceil(total / limit) }
+  })
+})
+
+/** GET /api/admin/companies/:id */
+exports.getCompanyById = action('Error loading company', async (req, res) => {
+  const company = await findCompany(req.params.id)
+  const companyId = company._id
+  const [users, totalCustomers, sales] = await Promise.all([
+    User.find({ companyId }).select('name email phone role companyId isActive lastLoginAt'),
+    Customer.countDocuments({ companyId }),
+    Transaction.aggregate([
+      { $match: { companyId, status: { $ne: 'cancelled' } } },
+      { $group: { _id: '$type', count: { $sum: 1 }, total: { $sum: '$totalAmount' } } }
+    ])
+  ])
+  return successResponse(res, 'Company details retrieved successfully', {
+    company: companyView(company),
+    users: users.map(u => ({
+      id: u._id,
+      name: u.name,
+      email: publicEmail(u.email),
+      phone: u.phone,
+      role: u.effectiveRole(),
+      isActive: u.isActive,
+      lastLoginAt: u.lastLoginAt
+    })),
+    statistics: {
+      totalTransactions: sales.reduce((sum, s) => sum + s.count, 0),
+      totalRevenue: sales.find(s => s._id === 'sell')?.total || 0,
+      totalCustomers
+    }
+  })
+})
+
+/** POST /api/admin/companies */
+exports.createCompany = action('Error creating company', async (req, res) => {
+  const { company, owner } = await createCompanyWithOwner(req.body, {
+    status: 'active',
+    createdBy: req.user.id
+  })
+  // The password is never sent back: the super admin just typed it.
+  return successResponse(res, 'Company created successfully', {
+    company: companyView(company),
+    adminUser: { email: publicEmail(owner.email), phone: owner.phone, name: owner.name, role: owner.role }
+  }, 201)
+})
+
+/** PUT /api/admin/companies/:id */
+exports.updateCompany = action('Error updating company', async (req, res) => {
+  const company = await applyCompanyUpdate(await findCompany(req.params.id), req.body)
+  if (req.body.status !== undefined) company.status = readStatus(req.body.status)
+  if (req.body.maxUsers !== undefined) company.maxUsers = num(req.body.maxUsers, 'Maximum users', { min: 1, max: 1000 })
+  await company.save()
+  return successResponse(res, 'Company updated successfully', { company: companyView(company) })
+})
+
+/** PATCH /api/admin/companies/:id/status: a stopped company is out at once */
+exports.updateCompanyStatus = action('Error updating company status', async (req, res) => {
+  const company = await findCompany(req.params.id)
+  company.status = readStatus(req.body.status)
+  await company.save()
+  return successResponse(res, `Company status updated to ${company.status}`, { company: companyView(company) })
+})
 
 /**
- * @desc    Get Super Admin dashboard statistics
- * @route   GET /api/admin/dashboard
- * @access  Private (Super Admin only)
+ * DELETE /api/admin/companies/:id
+ * Only for a company that never did business. Deleting one with records would
+ * leave its sales and debts without an owner, so that one is suspended instead.
  */
-exports.getDashboard = async (req, res) => {
-	try {
-		// Get company statistics
-		const totalCompanies = await Company.countDocuments();
-		const activeCompanies = await Company.countDocuments({ status: "active" });
-		const pendingCompanies = await Company.countDocuments({ status: "pending" });
-		const inactiveCompanies = await Company.countDocuments({ status: "inactive" });
+exports.deleteCompany = action('Error deleting company', async (req, res) => {
+  const company = await findCompany(req.params.id)
+  const filter = { companyId: company._id }
+  const used = await Promise.all([Transaction, Customer, StockItem, Expense, MillingRecord].map(m => m.exists(filter)))
+  if (used.some(Boolean)) {
+    throw new AppError('This company has business records, so it cannot be deleted. Suspend it instead.', 409)
+  }
+  await User.deleteMany(filter)
+  await company.deleteOne()
+  return successResponse(res, 'Company deleted successfully')
+})
 
-		// Get user statistics
-		const totalUsers = await User.countDocuments({ role: { $ne: "admin" } });
-
-		// Get today's transactions count
-		const today = new Date();
-		today.setHours(0, 0, 0, 0);
-		const tomorrow = new Date(today);
-		tomorrow.setDate(tomorrow.getDate() + 1);
-
-		const totalTransactionsToday = await Transaction.countDocuments({
-			createdAt: { $gte: today, $lt: tomorrow },
-		});
-
-		// Get recent companies (last 5)
-		const recentCompanies = await Company.find()
-			.sort({ createdAt: -1 })
-			.limit(5)
-			.select("name status createdAt");
-
-		// Get companies per month (simplified - would need aggregation in production)
-		const companiesPerMonth = {}; // Placeholder - implement aggregation pipeline
-
-		const data = {
-			totalCompanies,
-			activeCompanies,
-			pendingCompanies,
-			inactiveCompanies,
-			totalUsers,
-			totalTransactionsToday,
-			recentCompanies,
-			companiesPerMonth,
-		};
-
-		return successResponse(res, "Dashboard statistics retrieved successfully", data);
-	} catch (error) {
-		console.error("Dashboard Error:", error);
-		return errorResponse(res, "Error retrieving dashboard statistics", 500, error.message);
-	}
-};
-
-/**
- * @desc    Get all companies with filtering and pagination
- * @route   GET /api/admin/companies
- * @access  Private (Super Admin only)
- */
-exports.getCompanies = async (req, res) => {
-	try {
-		const {
-			status,
-			search,
-			page = 1,
-			limit = 20,
-			sortBy = "createdAt",
-			sortOrder = "desc",
-		} = req.query;
-
-		// Build query
-		const query = {};
-		if (status) query.status = status;
-
-		if (search) {
-			query.$or = [
-				{ name: { $regex: search, $options: "i" } },
-				{ email: { $regex: search, $options: "i" } },
-				{ phone: { $regex: search, $options: "i" } },
-			];
-		}
-
-		// Build sort
-		const sort = {};
-		sort[sortBy] = sortOrder === "desc" ? -1 : 1;
-
-		// Execute query with pagination
-		const companies = await Company.find(query)
-			.sort(sort)
-			.limit(limit * 1)
-			.skip((page - 1) * limit)
-			.populate("createdBy", "name email");
-
-		const total = await Company.countDocuments(query);
-		const pages = Math.ceil(total / limit);
-
-		const data = {
-			companies,
-			pagination: {
-				total,
-				page: parseInt(page),
-				limit: parseInt(limit),
-				pages,
-			},
-		};
-
-		return successResponse(res, "Companies retrieved successfully", data);
-	} catch (error) {
-		console.error("Get Companies Error:", error);
-		return errorResponse(res, "Error retrieving companies", 500, error.message);
-	}
-};
-
-/**
- * @desc    Get single company details with statistics
- * @route   GET /api/admin/companies/:id
- * @access  Private (Super Admin only)
- */
-exports.getCompanyById = async (req, res) => {
-	try {
-		const company = await Company.findById(req.params.id).populate("createdBy", "name email");
-
-		if (!company) {
-			return errorResponse(res, "Company not found", 404);
-		}
-
-		// Get company users
-		const users = await User.find({ companyId: req.params.id }).select(
-			"name email role isActive lastLoginAt",
-		);
-
-		// Get company statistics (placeholder - implement actual aggregations)
-		const statistics = {
-			totalTransactions: 0, // Implement aggregation
-			totalRevenue: 0, // Implement aggregation
-			totalCustomers: 0, // Implement aggregation
-		};
-
-		const data = {
-			company,
-			users,
-			statistics,
-		};
-
-		return successResponse(res, "Company details retrieved successfully", data);
-	} catch (error) {
-		console.error("Get Company Error:", error);
-		return errorResponse(res, "Error retrieving company details", 500, error.message);
-	}
-};
-
-/**
- * @desc    Create new company and admin user
- * @route   POST /api/admin/companies
- * @access  Private (Super Admin only)
- */
-exports.createCompany = async (req, res) => {
-	const session = await mongoose.startSession();
-	session.startTransaction();
-
-	try {
-		const errors = validationResult(req);
-		if (!errors.isEmpty()) {
-			return errorResponse(res, "Validation failed", 400, errors.array());
-		}
-
-		const { name, ownerName, email, phone, address, district, registrationNumber, password } =
-			req.body;
-
-		// Validate required fields
-		if (!district) {
-			return errorResponse(res, "District is required", 400);
-		}
-
-		// For Sri Lankan systems, use phone as primary login method
-		// Email is optional, phone is required for login
-
-		// Check if email already exists
-		const existingCompany = await Company.findOne({ email }).session(session);
-		if (existingCompany) {
-			return errorResponse(res, "Company with this email already exists", 409);
-		}
-
-		// Check if phone already exists
-		const existingPhone = await Company.findOne({ phone }).session(session);
-		if (existingPhone) {
-			return errorResponse(res, `Company with phone number "${phone}" already exists`, 409);
-		}
-
-		// Check if registrationNumber already exists (only if provided)
-		if (registrationNumber && registrationNumber.trim() !== "") {
-			const existingReg = await Company.findOne({ registrationNumber: registrationNumber.trim() }).session(session);
-			if (existingReg) {
-				return errorResponse(res, `Company with registration number "${registrationNumber}" already exists`, 409);
-			}
-		}
-
-		// Create company object and remove optional empty fields to avoid unique index conflicts
-		const companyData = {
-			name,
-			ownerName,
-			email,
-			phone,
-			address,
-			district,
-			createdBy: req.user.id,
-		};
-
-		if (registrationNumber && registrationNumber.trim() !== "") {
-			companyData.registrationNumber = registrationNumber.trim();
-		}
-
-		// Create company
-		const company = await Company.create([companyData], { session });
-
-		// Create admin user for the company (using phone as primary login)
-		const adminUser = await User.create(
-			[
-				{
-					email: email || `${phone}@temp.com`, // Optional email, use temp if not provided
-					phone, // Phone is the primary login method
-					password, // Will be hashed by pre-save middleware
-					name: ownerName,
-					role: "company",
-					companyId: company[0]._id,
-					isActive: true,
-					isEmailVerified: true,
-				},
-			],
-			{ session },
-		);
-
-		await session.commitTransaction();
-
-		const data = {
-			company: company[0],
-			adminUser: {
-				email: adminUser[0].email,
-				phone: adminUser[0].phone,
-				name: adminUser[0].name,
-				role: adminUser[0].role,
-				password, // Return the password so super admin can share it
-			},
-		};
-
-		return successResponse(res, "Company created successfully", data, 201);
-	} catch (error) {
-		await session.abortTransaction();
-		console.error("Create Company Error:", error);
-
-		// Handle duplicate key errors
-		if (error.code === 11000) {
-			const field = Object.keys(error.keyPattern)[0];
-			return errorResponse(res, `Company with this ${field} already exists`, 409);
-		}
-
-		return errorResponse(res, "Error creating company", 500, error.message);
-	} finally {
-		session.endSession();
-	}
-};
-
-/**
- * @desc    Update company details
- * @route   PUT /api/admin/companies/:id
- * @access  Private (Super Admin only)
- */
-exports.updateCompany = async (req, res) => {
-	try {
-		const errors = validationResult(req);
-		if (!errors.isEmpty()) {
-			return errorResponse(res, "Validation failed", 400, errors.array());
-		}
-
-		const allowedUpdates = [
-			"name",
-			"ownerName",
-			"email",
-			"phone",
-			"address",
-			"district",
-			"registrationNumber",
-			"status",
-			"maxUsers",
-			"settings",
-		];
-
-		const updates = {};
-		allowedUpdates.forEach((field) => {
-			if (req.body[field] !== undefined) {
-				updates[field] = req.body[field];
-			}
-		});
-
-		const company = await Company.findByIdAndUpdate(req.params.id, updates, {
-			new: true,
-			runValidators: true,
-		});
-
-		if (!company) {
-			return errorResponse(res, "Company not found", 404);
-		}
-
-		return successResponse(res, "Company updated successfully", { company });
-	} catch (error) {
-		console.error("Update Company Error:", error);
-		return errorResponse(res, "Error updating company", 500, error.message);
-	}
-};
-
-/**
- * @desc    Change company status
- * @route   PATCH /api/admin/companies/:id/status
- * @access  Private (Super Admin only)
- */
-exports.updateCompanyStatus = async (req, res) => {
-	try {
-		const errors = validationResult(req);
-		if (!errors.isEmpty()) {
-			return errorResponse(res, "Validation failed", 400, errors.array());
-		}
-
-		const { status, reason } = req.body;
-
-		const company = await Company.findByIdAndUpdate(
-			req.params.id,
-			{ status },
-			{ new: true, runValidators: false },
-		);
-
-		if (!company) {
-			return errorResponse(res, "Company not found", 404);
-		}
-
-		// TODO: Implement user logout for suspended companies
-		// TODO: Send notification emails
-
-		return successResponse(res, `Company status updated to ${status}`);
-	} catch (error) {
-		console.error("Change Status Error:", error);
-		return errorResponse(res, "Error updating company status", 500, error.message);
-	}
-};
-
-/**
- * @desc    Delete company (Hard delete)
- * @route   DELETE /api/admin/companies/:id
- * @access  Private (Super Admin only)
- */
-exports.deleteCompany = async (req, res) => {
-	try {
-		// Hard delete the company
-		const company = await Company.findByIdAndDelete(req.params.id);
-
-		if (!company) {
-			return errorResponse(res, "Company not found", 404);
-		}
-
-		// Delete all users associated with this company
-		await User.deleteMany({ companyId: req.params.id });
-
-		// Note: In a production system with transactions, you might want to 
-		// check for existing transactions before allowing a hard delete.
-
-		return successResponse(res, "Company and associated users deleted successfully");
-	} catch (error) {
-		console.error("Delete Company Error:", error);
-		return errorResponse(res, "Error deleting company", 500, error.message);
-	}
-};
-
-/**
- * @desc    Reset company admin password
- * @route   POST /api/admin/companies/:id/reset-password
- * @access  Private (Super Admin only)
- */
-exports.resetCompanyPassword = async (req, res) => {
-	try {
-		const { newPassword } = req.body;
-
-		if (!newPassword) {
-			return errorResponse(res, "New password is required", 400);
-		}
-
-		// Find admin user for the company
-		const adminUser = await User.findOne({
-			companyId: req.params.id,
-			role: "company",
-		});
-
-		if (!adminUser) {
-			return errorResponse(res, "Company admin user not found", 404);
-		}
-
-		// Update password
-		adminUser.password = newPassword;
-		await adminUser.save();
-
-		return successResponse(res, "Password reset successfully");
-	} catch (error) {
-		console.error("Reset Password Error:", error);
-		return errorResponse(res, "Error resetting password", 500, error.message);
-	}
-};
+/** POST /api/admin/companies/:id/reset-password */
+exports.resetCompanyPassword = action('Error resetting password', async (req, res) => {
+  const password = readPassword(req.body.newPassword, 'New password')
+  const owner = await User.findOne({ companyId: req.params.id, role: { $in: ['company', 'admin'] } })
+    .sort({ createdAt: 1 })
+  if (!owner) throw new AppError('Company owner not found', 404)
+  owner.password = password
+  await owner.save()
+  return successResponse(res, 'Password reset successfully')
+})

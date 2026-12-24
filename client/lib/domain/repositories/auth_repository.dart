@@ -56,6 +56,13 @@ abstract class AuthRepository {
   /// Returns true if user has valid session
   Future<Either<Failure, bool>> isLoggedIn();
 
+  /// The last known user and company, without asking the server
+  UserEntity? get cachedUser;
+  CompanyModel? get cachedCompany;
+
+  /// The email or phone kept by "remember me"
+  String? get savedIdentifier;
+
   /// Get the currently logged in user
   ///
   /// Returns [UserEntity] if logged in, or [Failure] if not
@@ -80,38 +87,6 @@ abstract class AuthRepository {
     required String newPassword,
   });
 
-  /// Request password reset OTP
-  ///
-  /// Sends OTP to the given phone number
-  Future<Either<Failure, bool>> requestPasswordReset(String phone);
-
-  /// Verify OTP code
-  ///
-  /// Parameters:
-  /// - [phone]: Phone number that received the OTP
-  /// - [otp]: OTP code to verify
-  Future<Either<Failure, bool>> verifyOtp({
-    required String phone,
-    required String otp,
-  });
-
-  /// Reset password with OTP
-  ///
-  /// Parameters:
-  /// - [phone]: Phone number
-  /// - [otp]: Verified OTP code
-  /// - [newPassword]: New password to set
-  Future<Either<Failure, bool>> resetPassword({
-    required String phone,
-    required String otp,
-    required String newPassword,
-  });
-
-  /// Resend OTP code
-  ///
-  /// Sends a new OTP to the given phone number
-  Future<Either<Failure, bool>> resendOtp(String phone);
-
   /// Get saved authentication token
   ///
   /// Returns the JWT token if available
@@ -121,11 +96,6 @@ abstract class AuthRepository {
   ///
   /// Returns updated [UserEntity] with new tokens
   Future<Either<Failure, UserEntity>> refreshToken();
-
-  /// Get saved login credentials (if remember me was enabled)
-  ///
-  /// Returns map with 'phone', 'password', and 'rememberMe' keys
-  Future<Either<Failure, Map<String, dynamic>?>> getSavedCredentials();
 
   /// Get current user's company
   ///

@@ -26,7 +26,6 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
-    debugPrint('>>> [SPLASH] initState - splash screen is rendering!');
     _initializeAnimations();
     _checkAuthStatus();
   }
@@ -55,13 +54,24 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<void> _checkAuthStatus() async {
-    // Wait for animation to complete
-    await Future.delayed(const Duration(milliseconds: 2000));
+    bool decided(AuthState state) =>
+        state.authStatus == AuthStatus.authenticated ||
+        state.authStatus == AuthStatus.unauthenticated;
 
+    final cubit = context.read<AuthCubit>();
+    await Future.delayed(const Duration(milliseconds: 1000));
+    final state = decided(cubit.state)
+        ? cubit.state
+        : await cubit.stream.firstWhere(decided);
     if (!mounted) return;
 
-    // Check auth status
-    context.read<AuthCubit>().checkAuthStatus();
+    if (state.authStatus == AuthStatus.unauthenticated) {
+      context.go(RouteNames.login);
+    } else if (state.user?.role == UserRole.admin) {
+      context.go(RouteNames.adminDashboard);
+    } else {
+      context.go(RouteNames.home);
+    }
   }
 
   @override
@@ -72,92 +82,75 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AuthCubit, AuthState>(
-      listenWhen: (previous, current) =>
-          previous.authStatus != current.authStatus,
-      listener: (context, state) {
-        if (state.authStatus == AuthStatus.authenticated) {
-          // Navigate to appropriate dashboard
-          if (state.user?.role == UserRole.admin) {
-            context.go(RouteNames.adminDashboard);
-          } else {
-            context.go(RouteNames.home);
-          }
-        } else if (state.authStatus == AuthStatus.unauthenticated) {
-          // Navigate to login
-          context.go(RouteNames.login);
-        }
-      },
-      child: Scaffold(
-        backgroundColor: AppColors.primary,
-        body: Center(
-          child: AnimatedBuilder(
-            animation: _animationController,
-            builder: (context, child) {
-              return FadeTransition(
-                opacity: _fadeAnimation,
-                child: ScaleTransition(
-                  scale: _scaleAnimation,
-                  child: child,
+    return Scaffold(
+      backgroundColor: AppColors.primary,
+      body: Center(
+        child: AnimatedBuilder(
+          animation: _animationController,
+          builder: (context, child) {
+            return FadeTransition(
+              opacity: _fadeAnimation,
+              child: ScaleTransition(
+                scale: _scaleAnimation,
+                child: child,
+              ),
+            );
+          },
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Logo
+              Container(
+                width: 120,
+                height: 120,
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  borderRadius: BorderRadius.circular(30),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.2),
+                      blurRadius: 20,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
-              );
-            },
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Logo
-                Container(
-                  width: 120,
-                  height: 120,
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(30),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.2),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.rice_bowl_rounded,
-                    size: 70,
-                    color: AppColors.primary,
-                  ),
+                child: const Icon(
+                  Icons.rice_bowl_rounded,
+                  size: 70,
+                  color: AppColors.primary,
                 ),
-                const SizedBox(height: 24),
+              ),
+              const SizedBox(height: 24),
 
-                // App Name
-                Text(
-                  'Rice Mill',
-                  style: AppTextStyles.headlineLarge.copyWith(
-                    color: AppColors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
+              // App Name
+              Text(
+                'Rice Mill',
+                style: AppTextStyles.headlineLarge.copyWith(
+                  color: AppColors.white,
+                  fontWeight: FontWeight.bold,
                 ),
-                const SizedBox(height: 8),
+              ),
+              const SizedBox(height: 8),
 
-                // Tagline
-                Text(
-                  'සහල් මෝල් කළමනාකරණය',
-                  style: AppTextStyles.bodyLarge.copyWith(
-                    color: AppColors.white.withOpacity(0.8),
-                  ),
+              // Tagline
+              Text(
+                'සහල් මෝල් කළමනාකරණය',
+                style: AppTextStyles.bodyLarge.copyWith(
+                  color: AppColors.white.withOpacity(0.8),
                 ),
-                const SizedBox(height: 48),
+              ),
+              const SizedBox(height: 48),
 
-                // Loading indicator
-                const SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: CircularProgressIndicator(
-                    valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
-                    strokeWidth: 3,
-                  ),
+              // Loading indicator
+              const SizedBox(
+                width: 40,
+                height: 40,
+                child: CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(AppColors.white),
+                  strokeWidth: 3,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

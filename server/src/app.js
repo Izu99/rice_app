@@ -3,51 +3,49 @@ const cors = require('cors')
 const helmet = require('helmet')
 const compression = require('compression')
 const mongoSanitize = require('express-mongo-sanitize')
-const hpp = require('hpp')
-const cookieParser = require('cookie-parser')
 
-// Import routes
 const routes = require('./routes')
-
-// Import middleware
 const errorHandler = require('./middleware/errorHandler')
 
-// Create Express app
 const app = express()
 
-// Security middleware (Modern)
-app.use(helmet()) // Set security HTTP headers
-app.use(mongoSanitize()) // Prevent NoSQL injection
-app.use(hpp()) // Prevent HTTP parameter pollution
-app.disable('x-powered-by') // Hide Express version
+// The live server sits behind Cloudflare and then nginx. Trusting both gives
+// the visitor's own address, so users don't share one login limit.
+const defaultHops = process.env.NODE_ENV === 'production' ? 2 : 0
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? defaultHops))
 
-// Performance middleware
-app.use(compression()) // Compress all responses
+app.disable('x-powered-by')
+app.use(helmet())
+app.use(compression())
 
-// Cookie parser
-app.use(cookieParser(process.env.COOKIE_SECRET))
-
-// Body parsing middleware
-app.use(express.json({ limit: '10mb' }))
-app.use(express.urlencoded({ extended: true, limit: '10mb' }))
-
-// CORS configuration
+// The phone app is not a browser and needs no CORS. A website is allowed only
+// when it is named in FRONTEND_URL (comma separated).
+const allowedOrigins = (process.env.FRONTEND_URL || '').split(',').map(s => s.trim()).filter(Boolean)
 app.use(cors({
-  origin: process.env.NODE_ENV === 'production'
-    ? process.env.FRONTEND_URL || false
-    : true, // Allow all origins in development
-  credentials: true,
+  origin: process.env.NODE_ENV === 'production' ? allowedOrigins : true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }))
 
-// Trust proxy for accurate IP logging
-app.set('trust proxy', 1)
+app.use(express.json({ limit: '1mb' }))
+app.use(express.urlencoded({ extended: true, limit: '1mb' }))
 
-// API Routes (all routes are now handled by the index router)
+// These must run after the body is parsed, or they have nothing to clean.
+app.use(mongoSanitize())
+app.use((req, res, next) => {
+  // Query values are plain text everywhere in this API: drop objects, and take
+  // the last value when one is repeated.
+  for (const key of Object.keys(req.query)) {
+    const value = req.query[key]
+    const last = Array.isArray(value) ? value[value.length - 1] : value
+    if (typeof last === 'string') req.query[key] = last
+    else delete req.query[key]
+  }
+  if (req.body === null || typeof req.body !== 'object' || Array.isArray(req.body)) req.body = {}
+  next()
+})
+
 app.use('/api', routes)
-
-// Global error handler (must be last)
 app.use(errorHandler)
 
 module.exports = app

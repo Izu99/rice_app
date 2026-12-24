@@ -49,7 +49,7 @@ class PriceManagementCubit extends Cubit<PriceManagementState> {
   Future<void> loadPricesByDistrict(
     String district, {
     int page = 1,
-    int limit = 50,
+    int limit = 1000,
   }) async {
     final hasData =
         state.prices.isNotEmpty && state.selectedDistrict == district;
@@ -92,7 +92,7 @@ class PriceManagementCubit extends Cubit<PriceManagementState> {
 
   Future<void> loadMyPrices({
     int page = 1,
-    int limit = 50,
+    int limit = 1000,
   }) async {
     emit(state.copyWith(status: PriceManagementStatus.loadingMyPrices));
 
@@ -261,7 +261,7 @@ class PriceManagementCubit extends Cubit<PriceManagementState> {
 
   Future<void> loadAllPricesAdmin({
     int page = 1,
-    int limit = 50,
+    int limit = 1000,
     String? district,
     String? priceType,
   }) async {

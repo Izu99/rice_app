@@ -3,7 +3,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/constants/si_strings.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_text_styles.dart';
 import '../../../../domain/entities/paddy_rice_price_entity.dart';
 
 class PriceListItem extends StatelessWidget {

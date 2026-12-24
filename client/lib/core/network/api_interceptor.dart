@@ -3,77 +3,32 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:logger/logger.dart';
 
-import '../constants/app_constants.dart';
 import '../errors/exceptions.dart';
-import 'api_service.dart';
+import '../security/token_storage.dart';
 
 // ==================== AUTH INTERCEPTOR ====================
 
-/// Interceptor for handling authentication
+/// Sends the login token, and reports when the server stops accepting it
 class AuthInterceptor extends Interceptor {
-  final SharedPreferences _prefs;
-  final void Function()? onTokenExpired;
-  final ApiService? _apiService; // Add ApiService instance
+  final TokenStorage _tokens;
+  final void Function(String? message) onUnauthorized;
 
-  AuthInterceptor(
-    this._prefs, {
-    this.onTokenExpired,
-    ApiService? apiService, // Make it optional for now, will be passed
-  }) : _apiService = apiService;
+  AuthInterceptor(this._tokens, {required this.onUnauthorized});
 
   @override
   void onRequest(
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
-    // Check if auth is explicitly skipped via extra
-    if (options.extra['skipAuth'] == true) {
-      debugPrint(
-          'AuthInterceptor: Skipping auth for ${options.path} (explicitly requested)');
-      return handler.next(options);
-    }
-
-    // Skip auth for certain endpoints based on path
-    if (_isPublicEndpoint(options.path)) {
-      debugPrint(
-          'AuthInterceptor: Skipping auth for ${options.path} (public endpoint)');
-      return handler.next(options);
-    }
-
-    // Add auth token if available
-    try {
-      final token = _prefs.getString(AppConstants.tokenKey);
-
+    if (options.extra['skipAuth'] != true) {
+      final token = await _tokens.getToken();
       if (token != null && token.isNotEmpty) {
         options.headers['Authorization'] = 'Bearer $token';
-        debugPrint('AuthInterceptor: Sending token for ${options.path}');
-      } else {
-        debugPrint('AuthInterceptor: No token found for ${options.path}');
       }
-    } catch (e) {
-      debugPrint('Error reading auth token: $e');
     }
-
-    // Add common headers
-    options.headers.addAll({
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-    });
-
     handler.next(options);
-  }
-
-  @override
-  void onResponse(
-    Response response,
-    ResponseInterceptorHandler handler,
-  ) {
-    // Check for token in response and update if present
-    _updateTokenFromResponse(response);
-    handler.next(response);
   }
 
   @override
@@ -81,67 +36,15 @@ class AuthInterceptor extends Interceptor {
     DioException err,
     ErrorInterceptorHandler handler,
   ) async {
-    // Handle 401 Unauthorized
-    if (err.response?.statusCode == 401) {
-      if (_apiService != null) {
-        _apiService!.clearCache(); // Clear cache on 401 to prevent stale data
-        debugPrint('AuthInterceptor: Cleared API cache due to 401 error.');
+    final sent = err.requestOptions.headers['Authorization'];
+    if (err.response?.statusCode == 401 && sent != null) {
+      // A late answer to an older login must not end the present one.
+      if (sent == 'Bearer ${await _tokens.getToken()}') {
+        final data = err.response?.data;
+        onUnauthorized(data is Map ? data['message']?.toString() : null);
       }
-      await _handleUnauthorized();
     }
-
     handler.next(err);
-  }
-
-  /// Check if endpoint is public (doesn't require auth)
-  bool _isPublicEndpoint(String path) {
-    const publicEndpoints = [
-      '/auth/login',
-      '/auth/register',
-      '/auth/forgot-password',
-      '/auth/reset-password',
-      '/health',
-      '/ping',
-    ];
-
-    return publicEndpoints.any((endpoint) => path.contains(endpoint));
-  }
-
-  /// Update token from response if present
-  void _updateTokenFromResponse(Response response) async {
-    try {
-      final data = response.data;
-      if (data is Map<String, dynamic>) {
-        final newToken = data['access_token'] ??
-            data['token'] ??
-            (data['data'] is Map
-                ? data['data']['access_token'] ?? data['data']['token']
-                : null);
-
-        if (newToken != null && newToken is String) {
-          await _prefs.setString(
-            AppConstants.tokenKey,
-            newToken,
-          );
-        }
-      }
-    } catch (e) {
-      debugPrint('Error updating token: $e');
-    }
-  }
-
-  /// Handle unauthorized response
-  Future<void> _handleUnauthorized() async {
-    try {
-      // Clear stored token
-      await _prefs.remove(AppConstants.tokenKey);
-      await _prefs.remove(AppConstants.userKey);
-
-      // Notify app about token expiry
-      onTokenExpired?.call();
-    } catch (e) {
-      debugPrint('Error handling unauthorized: $e');
-    }
   }
 }
 
@@ -156,8 +59,8 @@ class LoggingInterceptor extends Interceptor {
 
   LoggingInterceptor({
     Logger? logger,
-    this.logRequestBody = true,
-    this.logResponseBody = true,
+    this.logRequestBody = false,
+    this.logResponseBody = false,
     this.logHeaders = false,
   }) : _logger = logger ??
             Logger(
@@ -301,9 +204,9 @@ class RetryInterceptor extends Interceptor {
 
   RetryInterceptor({
     required this.dio,
-    this.maxRetries = 3,
+    this.maxRetries = 2,
     this.retryDelay = const Duration(seconds: 1),
-    this.retryStatusCodes = const [408, 429, 500, 502, 503, 504],
+    this.retryStatusCodes = const [502, 503, 504],
     this.retryExceptionTypes = const [
       DioExceptionType.connectionError,
     ],
@@ -359,12 +262,12 @@ class RetryInterceptor extends Interceptor {
       return false;
     }
 
-    // Don't retry POST/PUT/PATCH by default (not idempotent)
+    // Only reading is safe to repeat
     // Unless specifically marked as retryable
     final method = err.requestOptions.method.toUpperCase();
     final isRetryable = err.requestOptions.extra['retryable'] ?? false;
 
-    if (['POST', 'PUT', 'PATCH'].contains(method) && !isRetryable) {
+    if (method != 'GET' && !isRetryable) {
       return false;
     }
 
@@ -385,14 +288,15 @@ class RetryInterceptor extends Interceptor {
 
 // ==================== CACHE INTERCEPTOR ====================
 
-/// Simple in-memory cache interceptor
+/// Remembers answers for a few seconds, so that several screens opening
+/// together ask once. Kept short: other phones change the same stock.
 class CacheInterceptor extends Interceptor {
   final Map<String, CacheEntry> _cache = {};
   final Duration defaultTtl;
   final int maxCacheSize;
 
   CacheInterceptor({
-    this.defaultTtl = const Duration(minutes: 5),
+    this.defaultTtl = const Duration(seconds: 10),
     this.maxCacheSize = 100,
   });
 
@@ -438,6 +342,9 @@ class CacheInterceptor extends Interceptor {
     Response response,
     ResponseInterceptorHandler handler,
   ) {
+    // Anything saved may change any list or total
+    if (response.requestOptions.method.toUpperCase() != 'GET') clearCache();
+
     // Only cache successful GET responses
     if (response.requestOptions.method.toUpperCase() == 'GET' &&
         response.statusCode != null &&
@@ -602,7 +509,7 @@ class ErrorTransformInterceptor extends Interceptor {
         return AuthException(message: message, statusCode: 401);
 
       case 403:
-        return AuthException.forbidden();
+        return AuthException(message: message, statusCode: 403);
 
       case 404:
         return ServerException(message: message, statusCode: 404);
