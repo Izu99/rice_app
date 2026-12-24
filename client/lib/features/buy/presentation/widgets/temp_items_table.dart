@@ -1,5 +1,6 @@
 // lib/features/buy/presentation/widgets/temp_items_table.dart
 
+import '../../../../core/constants/si_strings.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -55,7 +56,7 @@ class TempItemsTable extends StatelessWidget {
                         textAlign: TextAlign.center)),
                 Expanded(
                     flex: 2,
-                    child: Text('මිල/kg',
+                    child: Text(tr('මිල/kg', 'Price/kg'),
                         style: AppTextStyles.labelMedium
                             .copyWith(fontWeight: FontWeight.bold),
                         textAlign: TextAlign.right)),
@@ -109,8 +110,7 @@ class TempItemsTable extends StatelessWidget {
                     ),
                     Expanded(
                       flex: 2,
-                      child: Text(
-                          'Rs.${item.pricePerKg.toStringAsFixed(2)}',
+                      child: Text('Rs.${item.pricePerKg.toStringAsFixed(2)}',
                           textAlign: TextAlign.right,
                           style: AppTextStyles.labelMedium
                               .copyWith(color: AppColors.textSecondary)),

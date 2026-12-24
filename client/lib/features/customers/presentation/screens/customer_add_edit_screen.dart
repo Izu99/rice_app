@@ -168,7 +168,7 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
 
     setState(() {
       _isPhoneChecking = true;
-      _phoneStatusMessage = 'පරීක්ෂා කරමින් පවතී...';
+      _phoneStatusMessage = tr('පරීක්ෂා කරමින් පවතී...', 'Checking...');
     });
     _checkAnimController.repeat();
 
@@ -196,7 +196,7 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
         } else {
           setState(() {
             _isPhoneAvailable = true;
-            _phoneStatusMessage = 'නව ගනුදෙනුකරුවෙක්';
+            _phoneStatusMessage = tr('නව ගනුදෙනුකරුවෙක්', 'New customer');
             _isPhoneChecking = false;
           });
         }
@@ -209,7 +209,8 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
       _checkAnimController.stop();
       setState(() {
         _isPhoneAvailable = false;
-        _phoneStatusMessage = 'දැනටමත් ලියාපදිංචි වී ඇත';
+        _phoneStatusMessage =
+            tr('දැනටමත් ලියාපදිංචි වී ඇත', 'Already registered');
         _isPhoneChecking = false;
       });
       _showExistingCustomerDialog(customer);
@@ -222,18 +223,21 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
+        title: Row(
           children: [
             Icon(Icons.info_outline, color: AppColors.primary),
             SizedBox(width: 10),
-            Expanded(child: Text('දැනට සිටින ගනුදෙනුකරුවෙක්')),
+            Expanded(
+                child:
+                    Text(tr('දැනට සිටින ගනුදෙනුකරුවෙක්', 'Existing customer'))),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('මෙම දුරකථන අංකය දැනටමත් ලියාපදිංචි කර ඇත:'),
+            Text(tr('මෙම දුරකථන අංකය දැනටමත් ලියාපදිංචි කර ඇත:',
+                'This phone number is already registered:')),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
@@ -270,8 +274,9 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
-                'ඔබට මෙම තොරතුරු යාවත්කාලීන කිරීමට හෝ වෙනත් අංකයක් භාවිතා කිරීමට අවශ්‍යද?'),
+            Text(tr(
+                'ඔබට මෙම තොරතුරු යාවත්කාලීන කිරීමට හෝ වෙනත් අංකයක් භාවිතා කිරීමට අවශ්‍යද?',
+                'Do you want to update these details or use another number?')),
           ],
         ),
         actions: [
@@ -281,7 +286,7 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
               _phoneController.clear();
               _phoneFocusNode.requestFocus();
             },
-            child: const Text('වෙනත් අංකයක්'),
+            child: Text(tr('වෙනත් අංකයක්', 'Another number')),
           ),
           ElevatedButton(
             onPressed: () {
@@ -294,7 +299,7 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
             ),
-            child: const Text('යාවත්කාලීන කරන්න'),
+            child: Text(tr('යාවත්කාලීන කරන්න', 'Update')),
           ),
         ],
       ),
@@ -321,9 +326,10 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
   void _submit() {
     if (_formKey.currentState?.validate() ?? false) {
       if (!_isPhoneAvailable) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'කරුණාකර වෙනත් දුරකථන අංකයක් භාවිතා කරන්න හෝ පවතින වාර්තාව යාවත්කාලීන කරන්න.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'කරුණාකර වෙනත් දුරකථන අංකයක් භාවිතා කරන්න හෝ පවතින වාර්තාව යාවත්කාලීන කරන්න.',
+                'Use another phone number, or update the existing customer.'))));
         return;
       }
 
@@ -331,9 +337,10 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
       final companyId = authState.user?.companyId ?? '';
 
       if (companyId.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text(
-                'දෝෂයකි: ආයතනයේ තොරතුරු හමු නොවීය. කරුණාකර නැවත ඇතුළු වන්න.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(tr(
+                'දෝෂයකි: ආයතනයේ තොරතුරු හමු නොවීය. කරුණාකර නැවත ඇතුළු වන්න.',
+                'Error: company details not found. Please log in again.'))));
         return;
       }
 
@@ -378,8 +385,8 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
       listener: (context, state) {
         if (state.formStatus == CustomerFormStatus.success) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('සාර්ථකව සුරැකිණි'),
+            SnackBar(
+              content: Text(tr('සාර්ථකව සුරැකිණි', 'Saved')),
               backgroundColor: AppColors.success,
             ),
           );
@@ -393,7 +400,8 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(state.formErrorMessage ??
-                  'ගනුදෙනුකරු සුරැකීමේදී දෝෂයක් සිදු විය'),
+                  tr('ගනුදෙනුකරු සුරැකීමේදී දෝෂයක් සිදු විය',
+                      'The customer could not be saved')),
               backgroundColor: AppColors.error,
             ),
           );
@@ -427,8 +435,8 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
                       const SizedBox(height: 12),
                       Text(
                         _isEditing
-                            ? 'තොරතුරු යාවත්කාලීන කිරීම'
-                            : 'නව ගිණුමක් සාදන්න',
+                            ? tr('තොරතුරු යාවත්කාලීන කිරීම', 'Update details')
+                            : tr('නව ගිණුමක් සාදන්න', 'Create a new account'),
                         style: AppTextStyles.bodyMedium
                             .copyWith(color: AppColors.textSecondary),
                       ),
@@ -449,13 +457,15 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _buildSectionTitle('මූලික තොරතුරු'),
+                            _buildSectionTitle(
+                                tr('මූලික තොරතුරු', 'Basic details')),
                             const SizedBox(height: 16),
                             TextFormField(
                               controller: _phoneController,
                               focusNode: _phoneFocusNode,
                               decoration: InputDecoration(
-                                labelText: 'දුරකථන අංකය (අනිවාර්යයි)',
+                                labelText: tr('දුරකථන අංකය (අනිවාර්යයි)',
+                                    'Phone number (required)'),
                                 hintText: '07XXXXXXXX',
                                 prefixIcon: Icon(Icons.phone_outlined,
                                     color: AppColors.primary),
@@ -496,19 +506,25 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
                               ],
                               validator: (value) {
                                 if (value == null || value.trim().isEmpty) {
-                                  return 'කරුණාකර  දුරකථන අංකයක් ඇතුළත් කරන්න';
+                                  return tr(
+                                      'කරුණාකර  දුරකථන අංකයක් ඇතුළත් කරන්න',
+                                      'Please enter a phone number');
                                 }
                                 if (value.length < 9) {
-                                  return 'දුරකථන අංකය කෙටි වැඩියි';
+                                  return tr('දුරකථන අංකය කෙටි වැඩියි',
+                                      'The phone number is too short');
                                 }
                                 if (!_isPhoneAvailable) {
-                                  return 'මෙම දුරකථන අංකය දැනටමත් භාවිතා කර ඇත';
+                                  return tr(
+                                      'මෙම දුරකථන අංකය දැනටමත් භාවිතා කර ඇත',
+                                      'This phone number is already used');
                                 }
                                 return null;
                               },
                             ),
                             const SizedBox(height: 24),
-                            _buildSectionTitle('ගනුදෙනුකරුගේ විස්තර'),
+                            _buildSectionTitle(
+                                tr('ගනුදෙනුකරුගේ විස්තර', 'Customer details')),
                             const SizedBox(height: 16),
                             Align(
                               alignment: Alignment.center,
@@ -518,7 +534,8 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
                                   value: _selectedType,
                                   isExpanded: true,
                                   decoration: InputDecoration(
-                                    labelText: 'භූමිකාව (අනිවාර්යයි)',
+                                    labelText: tr('භූමිකාව (අනිවාර්යයි)',
+                                        'Role (required)'),
                                     prefixIcon: Icon(Icons.category_outlined,
                                         color: AppColors.primary),
                                     border: OutlineInputBorder(
@@ -541,7 +558,7 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
                                     return DropdownMenuItem(
                                       value: type,
                                       child: Text(
-                                        type.sinhalaName,
+                                        tr(type.sinhalaName, type.displayName),
                                         style: const TextStyle(
                                             fontWeight: FontWeight.w500),
                                         overflow: TextOverflow.ellipsis,
@@ -554,7 +571,8 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
                                     }
                                   },
                                   validator: (value) => value == null
-                                      ? 'කරුණාකර වර්ගයක් තෝරන්න'
+                                      ? tr('කරුණාකර වර්ගයක් තෝරන්න',
+                                          'Please choose a type')
                                       : null,
                                 ),
                               ),
@@ -563,18 +581,21 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
                             TextFormField(
                               controller: _nameController,
                               decoration: _inputDecoration(
-                                  'සම්පූර්ණ නම (අනිවාර්යයි)',
+                                  tr('සම්පූර්ණ නම (අනිවාර්යයි)',
+                                      'Full name (required)'),
                                   Icons.person_outline),
                               textCapitalization: TextCapitalization.words,
                               validator: (value) =>
                                   (value == null || value.trim().isEmpty)
-                                      ? 'කරුණාකර නම ඇතුළත් කරන්න'
+                                      ? tr('කරුණාකර නම ඇතුළත් කරන්න',
+                                          'Please enter a name')
                                       : null,
                             ),
                             const SizedBox(height: 16),
                             TextFormField(
                               controller: _secondaryPhoneController,
-                              decoration: _inputDecoration('අමතර දුරකථන අංකය',
+                              decoration: _inputDecoration(
+                                  tr('අමතර දුරකථන අංකය', 'Second phone number'),
                                   Icons.phone_android_outlined),
                               keyboardType: TextInputType.phone,
                               inputFormatters: [
@@ -586,30 +607,34 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
                             TextFormField(
                               controller: _addressController,
                               decoration: _inputDecoration(
-                                  'ලිපිනය (අනිවාර්යයි)',
+                                  tr('ලිපිනය (අනිවාර්යයි)',
+                                      'Address (required)'),
                                   Icons.location_on_outlined),
                               maxLines: 2,
                               validator: (value) =>
                                   (value == null || value.trim().isEmpty)
-                                      ? 'කරුණාකර ලිපිනය ඇතුළත් කරන්න'
+                                      ? tr('කරුණාකර ලිපිනය ඇතුළත් කරන්න',
+                                          'Please enter an address')
                                       : null,
                             ),
                             const SizedBox(height: 16),
                             TextFormField(
                               controller: _cityController,
-                              decoration: _inputDecoration('නගරය (අනිවාර්යයි)',
+                              decoration: _inputDecoration(
+                                  tr('නගරය (අනිවාර්යයි)', 'City (required)'),
                                   Icons.location_city_outlined),
                               textCapitalization: TextCapitalization.words,
                               validator: (value) =>
                                   (value == null || value.trim().isEmpty)
-                                      ? 'කරුණාකර නගරය ඇතුළත් කරන්න'
+                                      ? tr('කරුණාකර නගරය ඇතුළත් කරන්න',
+                                          'Please enter a city')
                                       : null,
                             ),
                             const SizedBox(height: 16),
                             TextFormField(
                               controller: _notesController,
-                              decoration: _inputDecoration(
-                                  'සටහන්', Icons.note_alt_outlined),
+                              decoration: _inputDecoration(tr('සටහන්', 'Notes'),
+                                  Icons.note_alt_outlined),
                               maxLines: 3,
                             ),
                             const SizedBox(height: 40),
@@ -637,8 +662,8 @@ class _CustomerAddEditScreenState extends State<CustomerAddEditScreen>
                                 ),
                                 child: Text(
                                   _isEditing
-                                      ? 'යාවත්කාලීන කරන්න'
-                                      : 'ලියාපදිංචි කරන්න',
+                                      ? tr('යාවත්කාලීන කරන්න', 'Update')
+                                      : tr('ලියාපදිංචි කරන්න', 'Register'),
                                   style: AppTextStyles.titleMedium.copyWith(
                                     fontWeight: FontWeight.bold,
                                     letterSpacing: 1.2,

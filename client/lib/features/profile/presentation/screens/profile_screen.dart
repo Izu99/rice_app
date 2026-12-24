@@ -81,8 +81,10 @@ class _ProfileScreenState extends State<ProfileScreen>
                     const SizedBox(height: 24),
 
                     // Account Section
-                    _buildSectionTitle(SiStrings.profileTitle,
-                        SiStrings.isSinhala ? 'Account' : 'ගිණුම'),
+                    _buildSectionTitle(
+                        SiStrings.profileTitle,
+                        tr('ඔබේ තොරතුරු සහ මුරපදය',
+                            'Your details and password')),
                     const SizedBox(height: 12),
                     _buildAccountSection(state),
                     const SizedBox(height: 24),
@@ -304,6 +306,16 @@ class _ProfileScreenState extends State<ProfileScreen>
             subtitle: SiStrings.changePasswordSubtitle,
             onTap: _showChangePasswordDialog,
           ),
+          if (state.user?.role == UserRole.company) ...[
+            const Divider(height: 1),
+            ProfileMenuItem(
+              icon: Icons.group_outlined,
+              title: tr('සේවක ගිණුම්', 'Staff accounts'),
+              subtitle: tr('සේවකයින් එක් කරන්න, අවසර වෙනස් කරන්න',
+                  'Add staff and choose what they may do'),
+              onTap: () => context.push('/profile/staff'),
+            ),
+          ],
         ],
       ),
     );
@@ -501,71 +513,72 @@ class _ProfileScreenState extends State<ProfileScreen>
                       _buildDialogField(emailController, SiStrings.email,
                           Icons.email_outlined,
                           keyboardType: TextInputType.emailAddress),
-
                       if (isOwner) ...[
-                      const SizedBox(height: 24),
-                      _buildDialogSectionTitle(SiStrings.companyInfo),
-                      const SizedBox(height: 16),
-                      _buildDialogField(companyNameController,
-                          SiStrings.companyName, Icons.business_outlined),
-                      const SizedBox(height: 12),
-                      _buildDialogField(phoneController, SiStrings.phoneNumber,
-                          Icons.phone_outlined,
-                          keyboardType: TextInputType.phone),
-                      const SizedBox(height: 12),
-                      _buildDialogField(
-                          secondaryPhoneController,
-                          SiStrings.secondaryPhone,
-                          Icons.phone_android_outlined,
-                          keyboardType: TextInputType.phone),
-                      const SizedBox(height: 12),
-                      _buildDialogField(
-                          regNoController,
-                          SiStrings.registrationNumber,
-                          Icons.app_registration_rounded),
-                      const SizedBox(height: 12),
-                      _buildDialogField(taxNoController, SiStrings.taxNumber,
-                          Icons.receipt_long_outlined),
-                      const SizedBox(height: 12),
+                        const SizedBox(height: 24),
+                        _buildDialogSectionTitle(SiStrings.companyInfo),
+                        const SizedBox(height: 16),
+                        _buildDialogField(companyNameController,
+                            SiStrings.companyName, Icons.business_outlined),
+                        const SizedBox(height: 12),
+                        _buildDialogField(phoneController,
+                            SiStrings.phoneNumber, Icons.phone_outlined,
+                            keyboardType: TextInputType.phone),
+                        const SizedBox(height: 12),
+                        _buildDialogField(
+                            secondaryPhoneController,
+                            SiStrings.secondaryPhone,
+                            Icons.phone_android_outlined,
+                            keyboardType: TextInputType.phone),
+                        const SizedBox(height: 12),
+                        _buildDialogField(
+                            regNoController,
+                            SiStrings.registrationNumber,
+                            Icons.app_registration_rounded),
+                        const SizedBox(height: 12),
+                        _buildDialogField(taxNoController, SiStrings.taxNumber,
+                            Icons.receipt_long_outlined),
+                        const SizedBox(height: 12),
 
-                      // District Dropdown
-                      Text(
-                        SiStrings.district,
-                        style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textSecondary),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.grey.shade300),
+                        // District Dropdown
+                        Text(
+                          SiStrings.district,
+                          style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary),
                         ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: selectedDistrict,
-                            isExpanded: true,
-                            hint: Text(SiStrings.district),
-                            items: SriLankanDistricts.sortedDistricts.map((d) {
-                              return DropdownMenuItem(value: d, child: Text(d));
-                            }).toList(),
-                            onChanged: (val) {
-                              setDialogState(() => selectedDistrict = val);
-                            },
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.grey.shade300),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: selectedDistrict,
+                              isExpanded: true,
+                              hint: Text(SiStrings.district),
+                              items:
+                                  SriLankanDistricts.sortedDistricts.map((d) {
+                                return DropdownMenuItem(
+                                    value: d, child: Text(d));
+                              }).toList(),
+                              onChanged: (val) {
+                                setDialogState(() => selectedDistrict = val);
+                              },
+                            ),
                           ),
                         ),
-                      ),
 
-                      const SizedBox(height: 12),
-                      _buildDialogField(addressController, SiStrings.address,
-                          Icons.location_on_outlined,
-                          maxLines: 2),
-                      const SizedBox(height: 12),
-                      _buildDialogField(websiteController, SiStrings.website,
-                          Icons.language_outlined,
-                          keyboardType: TextInputType.url),
+                        const SizedBox(height: 12),
+                        _buildDialogField(addressController, SiStrings.address,
+                            Icons.location_on_outlined,
+                            maxLines: 2),
+                        const SizedBox(height: 12),
+                        _buildDialogField(websiteController, SiStrings.website,
+                            Icons.language_outlined,
+                            keyboardType: TextInputType.url),
                       ],
                       const SizedBox(height: 20),
                     ],
@@ -800,8 +813,8 @@ class _ProfileScreenState extends State<ProfileScreen>
                                       confirmController.text) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
-                                        content: Text(
-                                            SiStrings.passwordsDoNotMatch),
+                                        content:
+                                            Text(SiStrings.passwordsDoNotMatch),
                                         backgroundColor: AppColors.error,
                                       ),
                                     );

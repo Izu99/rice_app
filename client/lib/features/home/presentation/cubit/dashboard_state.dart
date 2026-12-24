@@ -1,5 +1,6 @@
 // lib/features/home/presentation/cubit/dashboard_state.dart
 
+import '../../../../core/constants/si_strings.dart';
 import 'package:equatable/equatable.dart';
 import '../../../../core/utils/number_formatter.dart';
 import '../../../../data/models/transaction_model.dart';
@@ -193,11 +194,11 @@ class DashboardState extends Equatable {
   String get greeting {
     final hour = DateTime.now().hour;
     if (hour < 12) {
-      return 'සුභ උදෑසනක්'; // Good Morning
+      return tr('සුභ උදෑසනක්', 'Good morning'); // Good Morning
     } else if (hour < 17) {
-      return 'සුභ දහවලක්'; // Good Afternoon
+      return tr('සුභ දහවලක්', 'Good afternoon'); // Good Afternoon
     } else {
-      return 'සුභ සන්ධ්‍යාවක්'; // Good Evening
+      return tr('සුභ සන්ධ්‍යාවක්', 'Good evening'); // Good Evening
     }
   }
 

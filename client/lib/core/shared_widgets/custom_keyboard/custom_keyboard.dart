@@ -1,3 +1,4 @@
+import '../../../core/constants/si_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
@@ -365,7 +366,7 @@ class WeightInputKeyboard extends StatelessWidget {
                     )
                   else
                     Text(
-                      'බර (Weight)',
+                      tr('බර (Weight)', 'Weight'),
                       style: AppTextStyles.labelMedium.copyWith(
                         color: AppColors.primary,
                       ),
@@ -381,7 +382,7 @@ class WeightInputKeyboard extends StatelessWidget {
                           BorderRadius.circular(AppDimensions.radiusRound),
                     ),
                     child: Text(
-                      'බෑග් $bagCount',
+                      tr('බෑග් $bagCount', 'Bag $bagCount'),
                       style: AppTextStyles.labelMedium.copyWith(
                         color: AppColors.white,
                       ),

@@ -147,6 +147,48 @@ test('an operator cannot cancel a bill, by either way in', async () => {
   assert.equal((await b.as('manager')('PUT', `/transactions/${bill._id}`, { status: 'cancelled' })).status, 200)
 })
 
+test('staff accounts: only the owner, only own staff, never an owner role', async () => {
+  const c = await makeCompany(api, 'Staffed')
+  await api.model('Company').updateOne({ _id: c.company._id }, { $set: { maxUsers: 5 } })
+  const phone = nextPhone()
+  const body = { name: 'Nimal', phone, role: 'operator', password: PASSWORD }
+  const add = (extra) => c.owner('POST', '/companies/users', { ...body, ...extra })
+  for (const role of ['viewer', 'operator', 'manager']) {
+    assert.equal((await c.as(role)('POST', '/companies/users', body)).status, 403, role)
+  }
+  for (const role of ['company', 'admin', 'customer', undefined, { $ne: 1 }]) {
+    assert.equal((await add({ role })).status, 400, String(role))
+  }
+  assert.equal((await add({ password: 'short' })).status, 400)
+  const made = await add({ companyId: String(a.company._id) })
+  assert.equal(made.status, 201, made.message)
+  const { id } = made.data.user
+  const change = (extra) => c.owner('PUT', `/companies/users/${id}`, extra)
+  assert.ok(!JSON.stringify(made.body).includes('$2'), 'no password hash in the answer')
+  assert.equal(String((await api.model('User').findById(id)).companyId), String(c.company._id))
+  assert.equal((await add({ phone: '+94' + phone.slice(1) })).status, 409, 'same phone')
+  assert.equal((await add({ phone: nextPhone() })).status, 409, 'company is full')
+
+  // Works at once, with that role only
+  const { token } = (await login({ phone, password: PASSWORD })).data
+  assert.equal((await api.call('GET', '/customers', undefined, token)).status, 200)
+  assert.equal((await api.call('GET', '/companies/users', undefined, token)).status, 403)
+
+  // Another mill, or an owner account, cannot be changed
+  assert.equal((await b.owner('PUT', `/companies/users/${id}`, { isActive: false })).status, 404)
+  assert.equal((await b.owner('PUT', '/companies/users/abc', { isActive: false })).status, 400)
+  const ownerId = c.people.company.user._id
+  assert.equal((await c.owner('PUT', `/companies/users/${ownerId}`, { isActive: false })).status, 403)
+
+  // Turned off: out at once, and back only when turned on
+  assert.equal((await change({ isActive: false })).status, 200)
+  assert.equal((await api.call('GET', '/customers', undefined, token)).status, 401)
+  assert.equal((await login({ phone, password: PASSWORD })).status, 403)
+  const back = await change({ isActive: true, role: 'manager', password: 'NewPass123' })
+  assert.equal(back.data.user.role, 'manager')
+  assert.equal((await login({ phone, password: 'NewPass123' })).status, 200)
+})
+
 test('nobody can raise their own role or move company', async () => {
   const op = a.as('operator')
   await op('PUT', '/auth/me', { name: 'Op', role: 'admin', companyId: String(b.company._id), isActive: true })

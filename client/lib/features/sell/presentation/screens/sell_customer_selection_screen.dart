@@ -112,8 +112,9 @@ class _SellCustomerSelectionScreenState
                             return EmptyStateWidget(
                               icon: Icons.person_off_outlined,
                               title: SiStrings.noCustomersFound,
-                              subtitle:
+                              subtitle: tr(
                                   'විකිණීම ආරම්භ කිරීමට නව පාරිභෝගිකයෙකු එක් කරන්න',
+                                  'Add a new customer to start selling'),
                               actionLabel: SiStrings.addNewCustomer,
                               onAction: () =>
                                   context.pushNamed('sellAddCustomer'),
@@ -164,7 +165,7 @@ class _SellCustomerSelectionScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('ඔබ විකුණන්නේ කාටද?',
+                Text(tr('ඔබ විකුණන්නේ කාටද?', 'Who are you selling to?'),
                     style: AppTextStyles.bodySmall
                         .copyWith(color: AppColors.textSecondary)),
                 Text(SiStrings.searchOrSelect,

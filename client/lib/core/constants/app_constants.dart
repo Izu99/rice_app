@@ -13,7 +13,7 @@ class AppConstants {
   static const String appNameSinhala = 'සහල් මෝල් කළමනාකරණය';
 
   /// Application version
-  static const String appVersion = '1.0.0';
+  static const String appVersion = '1.1.0';
 
   /// Build number
   static const int buildNumber = 1;

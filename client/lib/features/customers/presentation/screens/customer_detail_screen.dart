@@ -72,7 +72,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
         if (state.formStatus == CustomerFormStatus.success) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(state.formSuccessMessage ?? 'සාර්ථකයි'),
+              content: Text(state.formSuccessMessage ?? tr('සාර්ථකයි', 'Done')),
               backgroundColor: AppColors.success,
               behavior: SnackBarBehavior.floating,
             ),
@@ -80,7 +80,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
         } else if (state.formStatus == CustomerFormStatus.failure) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(state.formErrorMessage ?? 'ගෙවීම අසාර්ථකයි'),
+              content: Text(state.formErrorMessage ??
+                  tr('ගෙවීම අසාර්ථකයි', 'The payment failed')),
               backgroundColor: AppColors.error,
               behavior: SnackBarBehavior.floating,
             ),
@@ -97,7 +98,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
         if (state.detailStatus == CustomerDetailStatus.error ||
             state.selectedCustomer == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('ගනුදෙනුකරු')), // Customer
+            appBar:
+                AppBar(title: Text(tr('ගනුදෙනුකරු', 'Customer'))), // Customer
             body: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -110,7 +112,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                   const SizedBox(height: 16),
                   Text(
                     state.errorMessage ??
-                        'ගනුදෙනුකරු හමු නොවීය', // Customer not found
+                        tr('ගනුදෙනුකරු හමු නොවීය',
+                            'Customer not found'), // Customer not found
                     style: AppTextStyles.bodyLarge,
                   ),
                   const SizedBox(height: 24),
@@ -122,7 +125,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                         context.go(RouteNames.customers);
                       }
                     },
-                    child: const Text('ආපසු යන්න'), // Go Back
+                    child: Text(tr('ආපසු යන්න', 'Go back')), // Go Back
                   ),
                 ],
               ),
@@ -162,20 +165,21 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
   Widget _buildAppBar(CustomerEntity customer) {
     return HSliverAppBar(
       title: customer.name,
-      subtitle: customer.customerType.sinhalaName,
+      subtitle: tr(
+          customer.customerType.sinhalaName, customer.customerType.displayName),
       onRefresh: () =>
           context.read<CustomersCubit>().loadCustomerDetail(customer.id),
       actions: [
         IconButton(
           icon: const Icon(Icons.edit_rounded, color: Colors.white, size: 20),
           onPressed: () => _editCustomer(customer),
-          tooltip: 'සංස්කරණය',
+          tooltip: tr('සංස්කරණය', 'Edit'),
         ),
         IconButton(
           icon: const Icon(Icons.delete_outline_rounded,
               color: Colors.white, size: 20),
           onPressed: () => _deleteCustomer(customer),
-          tooltip: 'මකා දමන්න',
+          tooltip: tr('මකා දමන්න', 'Delete'),
         ),
       ],
     );
@@ -203,11 +207,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
             Expanded(
               child: _buildStatItem(
                 icon: Icons.account_balance_wallet_rounded,
-                label: 'ශේෂය (Balance)',
+                label: tr('ශේෂය (Balance)', 'Balance'),
                 value: _formatBalance(balance),
-                valueColor: balance == 0
-                    ? AppColors.success
-                    : const Color(0xFFE53935),
+                valueColor:
+                    balance == 0 ? AppColors.success : const Color(0xFFE53935),
               ),
             ),
             const SizedBox(width: 8),
@@ -220,7 +223,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
             Expanded(
               child: _buildStatItem(
                 icon: Icons.insights_rounded,
-                label: 'තත්ත්වය (Status)',
+                label: tr('තත්ත්වය (Status)', 'Status'),
                 value: _getSinhalaBalanceStatus(balance),
                 valueColor: _getBalanceStatusColor(balance),
               ),
@@ -228,7 +231,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
             if (balance != 0) ...[
               const SizedBox(width: 12),
               _buildPayActionBtn(
-                label: balance < 0 ? 'ගෙවන්න' : 'ලබාගන්න',
+                label: balance < 0
+                    ? tr('ගෙවන්න', 'Pay')
+                    : tr('ලබාගන්න', 'Receive'),
                 icon: balance < 0
                     ? Icons.payments_rounded
                     : Icons.move_to_inbox_rounded,
@@ -280,9 +285,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
   }
 
   String _getSinhalaBalanceStatus(double balance) {
-    if (balance > 0) return 'ලැබිය යුතුයි';
-    if (balance < 0) return 'ගෙවිය යුතුයි';
-    return 'ශේෂයක් නැත';
+    if (balance > 0) return tr('ලැබිය යුතුයි', 'To receive');
+    if (balance < 0) return tr('ගෙවිය යුතුයි', 'To pay');
+    return tr('ශේෂයක් නැත', 'No balance');
   }
 
   Widget _buildStatItem({
@@ -335,13 +340,13 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
               color: AppColors.primary,
             ),
             dividerColor: Colors.transparent,
-            tabs: const [
+            tabs: [
               Tab(
-                  child: Text('විස්තර',
+                  child: Text(tr('විස්තර', 'Details'),
                       style: TextStyle(
                           fontWeight: FontWeight.w600, fontSize: 13))), // Info
               Tab(
-                  child: Text('ගනුදෙනු ඉතිහාසය',
+                  child: Text(tr('ගනුදෙනු ඉතිහාසය', 'Transaction history'),
                       style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 13))), // History
@@ -357,12 +362,12 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
       padding: const EdgeInsets.all(16),
       children: [
         _buildInfoCard(
-          title: 'සම්බන්ධ කර ගැනීමට', // Contact Details
+          title: tr('සම්බන්ධ කර ගැනීමට', 'Contact'), // Contact Details
           icon: Icons.contact_phone,
           children: [
             _buildInfoRow(
               icon: Icons.phone,
-              label: 'දුරකථන අංකය',
+              label: tr('දුරකථන අංකය', 'Phone number'),
               value: customer.formattedPhone,
               onTap: () => _callCustomer(customer.phone),
               trailing: Row(
@@ -385,46 +390,47 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                 customer.secondaryPhone!.isNotEmpty)
               _buildInfoRow(
                 icon: Icons.phone_android,
-                label: 'අමතර දුරකථන අංකය',
+                label: tr('අමතර දුරකථන අංකය', 'Second phone number'),
                 value: customer.secondaryPhone!,
               ),
             if (customer.email != null && customer.email!.isNotEmpty)
               _buildInfoRow(
                 icon: Icons.email_outlined,
-                label: 'විද්‍යුත් තැපෑල',
+                label: tr('විද්‍යුත් තැපෑල', 'Email'),
                 value: customer.email!,
               ),
           ],
         ),
         const SizedBox(height: 16),
         _buildInfoCard(
-          title: 'ලිපිනය', // Location
+          title: tr('ලිපිනය', 'Address'), // Location
           icon: Icons.location_on,
           children: [
             if (customer.address != null && customer.address!.isNotEmpty)
               _buildInfoRow(
                 icon: Icons.map_outlined,
-                label: 'ලිපිනය',
+                label: tr('ලිපිනය', 'Address'),
                 value: customer.address!,
                 onTap: () => _copyToClipboard(customer.address!),
               ),
             if (customer.city != null && customer.city!.isNotEmpty)
               _buildInfoRow(
                 icon: Icons.location_city,
-                label: 'නගරය',
+                label: tr('නගරය', 'City'),
                 value: customer.city!,
               ),
           ],
         ),
         const SizedBox(height: 16),
         _buildInfoCard(
-          title: 'ගිණුමේ තොරතුරු', // Account Settings
+          title: tr('ගිණුමේ තොරතුරු', 'Account details'), // Account Settings
           icon: Icons.settings_outlined,
           children: [
             _buildInfoRow(
               icon: Icons.category_outlined,
-              label: 'භූමිකාව',
-              value: customer.customerType.sinhalaName,
+              label: tr('භූමිකාව', 'Role'),
+              value: tr(customer.customerType.sinhalaName,
+                  customer.customerType.displayName),
               valueColor: AppColors.primary,
             ),
           ],
@@ -432,7 +438,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
         const SizedBox(height: 16),
         if (customer.notes != null && customer.notes!.isNotEmpty) ...[
           _buildInfoCard(
-            title: 'සටහන්', // Internal Notes
+            title: tr('සටහන්', 'Notes'), // Internal Notes
             icon: Icons.note_outlined,
             children: [
               Padding(
@@ -553,8 +559,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
-              'ගනුදෙනු ඉතිහාසය හමු නොවීය', // No transactions found
+            Text(
+              tr('ගනුදෙනු ඉතිහාසය හමු නොවීය',
+                  'No transactions found'), // No transactions found
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontWeight: FontWeight.w600,
@@ -608,7 +615,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                   ),
                 ),
                 title: Text(
-                  isBuy ? 'මිලදී ගැනීම' : 'විකිණීම', // Purchase / Sale
+                  isBuy
+                      ? tr('මිලදී ගැනීම', 'Purchase')
+                      : tr('විකිණීම', 'Sale'), // Purchase / Sale
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
@@ -640,7 +649,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
-                          'හිඟ: Rs. $balance',
+                          tr('හිඟ: Rs. $balance', 'Due: Rs. $balance'),
                           style: const TextStyle(
                             color: AppColors.error,
                             fontSize: 11,
@@ -656,8 +665,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                           color: AppColors.success.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text(
-                          'ගෙවා ඇත', // Paid
+                        child: Text(
+                          tr('ගෙවා ඇත', 'Paid'), // Paid
                           style: TextStyle(
                             color: AppColors.success,
                             fontSize: 11,
@@ -688,14 +697,14 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                               ? Icons.payments_rounded
                               : Icons.move_to_inbox_rounded,
                           size: 16),
-                      label:
-                          Text(isBuy ? 'ගෙවන්න' : 'ලබාගන්න'), // Pay / Receive
+                      label: Text(isBuy
+                          ? tr('ගෙවන්න', 'Pay')
+                          : tr('ලබාගන්න', 'Receive')), // Pay / Receive
                       style: OutlinedButton.styleFrom(
                         foregroundColor:
                             isBuy ? AppColors.error : AppColors.success,
                         side: BorderSide(
-                            color:
-                                isBuy ? AppColors.error : AppColors.success),
+                            color: isBuy ? AppColors.error : AppColors.success),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 10),
                         minimumSize: const Size(0, 40),
@@ -739,14 +748,16 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                 return Container(
                   decoration: const BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(24)),
                   ),
                   child: snapshot.connectionState == ConnectionState.waiting
                       ? const Center(child: CircularProgressIndicator())
                       : snapshot.data == null
                           ? Center(
                               child: Text(
-                                'ගනුදෙනු විස්තර හමු නොවීය',
+                                tr('ගනුදෙනු විස්තර හමු නොවීය',
+                                    'Transaction details not found'),
                                 style: AppTextStyles.bodyLarge,
                               ),
                             )
@@ -792,7 +803,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
             children: [
               Expanded(
                 child: Text(
-                  isBuy ? 'මිලදී ගැනීමේ විස්තර' : 'විකිණීමේ විස්තර',
+                  isBuy
+                      ? tr('මිලදී ගැනීමේ විස්තර', 'Purchase details')
+                      : tr('විකිණීමේ විස්තර', 'Sale details'),
                   style: AppTextStyles.titleMedium
                       .copyWith(fontWeight: FontWeight.bold),
                 ),
@@ -830,32 +843,32 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                           horizontal: 12, vertical: 8),
                       decoration: const BoxDecoration(
                         color: Color(0xFFF4F6FA),
-                        borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(12)),
+                        borderRadius:
+                            BorderRadius.vertical(top: Radius.circular(12)),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
                           Expanded(
                               flex: 3,
-                              child: Text('වර්ගය',
+                              child: Text(tr('වර්ගය', 'Type'),
                                   style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12))),
                           Expanded(
                               flex: 2,
-                              child: Text('බර',
+                              child: Text(tr('බර', 'Weight'),
                                   style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12))),
                           Expanded(
                               flex: 2,
-                              child: Text('මිල',
+                              child: Text(tr('මිල', 'Price'),
                                   style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12))),
                           Expanded(
                               flex: 3,
-                              child: Text('මුදල',
+                              child: Text(tr('මුදල', 'Amount'),
                                   textAlign: TextAlign.end,
                                   style: TextStyle(
                                       fontWeight: FontWeight.bold,
@@ -898,9 +911,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                           ),
                         )),
                     if (txn.items.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(16),
-                        child: Text('අයිතම හමු නොවීය',
+                        child: Text(tr('අයිතම හමු නොවීය', 'No items found'),
                             style: TextStyle(color: Color(0xFF8E8E93))),
                       ),
                   ],
@@ -915,12 +928,15 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                 ),
                 child: Column(
                   children: [
-                    _buildDetailRow('ගනුදෙනුකරු', txn.customerName),
-                    _buildDetailRow('මුළු බර', txn.formattedTotalWeight),
-                    _buildDetailRow('ගෙවූ මුදල', txn.formattedPaidAmount),
+                    _buildDetailRow(
+                        tr('ගනුදෙනුකරු', 'Customer'), txn.customerName),
+                    _buildDetailRow(tr('මුළු බර', 'Total weight'),
+                        txn.formattedTotalWeight),
+                    _buildDetailRow(tr('ගෙවූ මුදල', 'Amount paid'),
+                        txn.formattedPaidAmount),
                     const Divider(height: 20),
                     _buildDetailRow(
-                      'මුළු මුදල',
+                      tr('මුළු මුදල', 'Total amount'),
                       txn.formattedTotalAmount,
                       valueStyle: TextStyle(
                           fontWeight: FontWeight.bold,
@@ -929,7 +945,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                     ),
                     if (hasBalance)
                       _buildDetailRow(
-                        'හිඟ මුදල',
+                        tr('හිඟ මුදල', 'Amount due'),
                         txn.formattedDueAmount,
                         valueStyle: const TextStyle(
                             fontWeight: FontWeight.bold,
@@ -970,8 +986,10 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                 ),
                 child: Text(
                   hasBalance
-                      ? (isBuy ? 'හිඟ මුදල ගෙවන්න' : 'හිඟ මුදල ලබාගන්න')
-                      : 'වසන්න',
+                      ? (isBuy
+                          ? tr('හිඟ මුදල ගෙවන්න', 'Pay amount due')
+                          : tr('හිඟ මුදල ලබාගන්න', 'Receive amount due'))
+                      : tr('වසන්න', 'Close'),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
@@ -1021,7 +1039,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
           children: [
             if (hasBalance) ...[
               _buildActionBtn(
-                label: hasPayableBalance ? 'හිඟ මුදල ගෙවන්න' : 'හිඟ මුදල ලබාගන්න',
+                label: hasPayableBalance
+                    ? tr('හිඟ මුදල ගෙවන්න', 'Pay amount due')
+                    : tr('හිඟ මුදල ලබාගන්න', 'Receive amount due'),
                 icon: hasPayableBalance
                     ? Icons.payments_rounded
                     : Icons.move_to_inbox_rounded,
@@ -1035,18 +1055,19 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                 if (customer.customerType.canBuy)
                   Expanded(
                     child: _buildActionBtn(
-                      label: 'මිලදී ගැනීම',
+                      label: tr('මිලදී ගැනීම', 'Purchase'),
                       icon: Icons.shopping_bag_rounded,
                       color: const Color(0xFF4CAF50),
                       onTap: () => _continueToBuy(customer),
                     ),
                   ),
-                if (customer.customerType.canBuy && customer.customerType.canSell)
+                if (customer.customerType.canBuy &&
+                    customer.customerType.canSell)
                   const SizedBox(width: 8),
                 if (customer.customerType.canSell)
                   Expanded(
                     child: _buildActionBtn(
-                      label: 'විකිණීම',
+                      label: tr('විකිණීම', 'Sale'),
                       icon: Icons.sell_rounded,
                       color: const Color(0xFF2196F3),
                       onTap: () => _continueToSell(customer),
@@ -1069,7 +1090,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
 
     if (txnsWithBalance.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('ගෙවීමට හිඟ ගනුදෙනු කිසිවක් නැත')),
+        SnackBar(
+            content: Text(tr('ගෙවීමට හිඟ ගනුදෙනු කිසිවක් නැත',
+                'No transactions with an amount due'))),
       );
       return;
     }
@@ -1086,14 +1109,17 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(isBuy ? 'සියලුම හිඟ මුදල් ගෙවන්න' : 'සියලුම හිඟ මුදල් ලබාගන්න'),
+        title: Text(isBuy
+            ? tr('සියලුම හිඟ මුදල් ගෙවන්න', 'Pay everything due')
+            : tr('සියලුම හිඟ මුදල් ලබාගන්න', 'Receive everything due')),
         content: Text(
-          '${txnsWithBalance.length} ගනුදෙනු සඳහා $formattedTotal ${isBuy ? 'ගෙවීමට' : 'ලබාගැනීමට'} සූදානම්ද?',
+          tr('${txnsWithBalance.length} ගනුදෙනු සඳහා $formattedTotal ${isBuy ? 'ගෙවීමට' : 'ලබාගැනීමට'} සූදානම්ද?',
+              '${isBuy ? 'Pay' : 'Receive'} $formattedTotal for ${txnsWithBalance.length} transactions?'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('නැත'),
+            child: Text(tr('නැත', 'No')),
           ),
           ElevatedButton(
             onPressed: () {
@@ -1104,7 +1130,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
               backgroundColor: AppColors.success,
               foregroundColor: Colors.white,
             ),
-            child: Text(isBuy ? 'ඔව්, ගෙවන්න' : 'ඔව්, ලබාගන්න'),
+            child: Text(isBuy
+                ? tr('ඔව්, ගෙවන්න', 'Yes, pay')
+                : tr('ඔව්, ලබාගන්න', 'Yes, receive')),
           ),
         ],
       ),
@@ -1129,8 +1157,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
       context: context,
       builder: (dialogContext) => AlertDialog(
         scrollable: true,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         contentPadding: EdgeInsets.zero,
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1141,8 +1168,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
               padding: const EdgeInsets.symmetric(vertical: 20),
               decoration: BoxDecoration(
                 color: AppColors.success.withOpacity(0.08),
-                borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(20)),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(20)),
               ),
               child: Center(
                 child: Container(
@@ -1161,7 +1188,9 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
               child: Column(
                 children: [
                   Text(
-                    isBuy ? 'ගෙවීම් තහවුරු කරන්න' : 'ලැබීම් තහවුරු කරන්න',
+                    isBuy
+                        ? tr('ගෙවීම් තහවුරු කරන්න', 'Confirm payment')
+                        : tr('ලැබීම් තහවුරු කරන්න', 'Confirm receipt'),
                     style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
@@ -1180,20 +1209,19 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('ගනුදෙනු අංකය',
+                            Text(tr('ගනුදෙනු අංකය', 'Transaction number'),
                                 style: TextStyle(
                                     color: Color(0xFF8E8E93), fontSize: 13)),
                             Text(txnNumber,
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13)),
+                                    fontWeight: FontWeight.w600, fontSize: 13)),
                           ],
                         ),
                         const SizedBox(height: 8),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('හිඟ මුදල',
+                            Text(tr('හිඟ මුදල', 'Amount due'),
                                 style: TextStyle(
                                     color: Color(0xFF8E8E93), fontSize: 13)),
                             Text(
@@ -1229,8 +1257,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
           ],
         ),
         actionsAlignment: MainAxisAlignment.center,
-        actionsPadding:
-            const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actions: [
           Row(
             children: [
@@ -1242,7 +1269,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text('නැත'),
+                  child: Text(tr('නැත', 'No')),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1276,7 +1303,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
                         borderRadius: BorderRadius.circular(12)),
                     elevation: 0,
                   ),
-                  child: const Text('ඔව්, ගෙවන්න',
+                  child: Text(tr('ඔව්, ගෙවන්න', 'Yes, pay'),
                       style: TextStyle(fontWeight: FontWeight.bold)),
                 ),
               ),
@@ -1367,7 +1394,8 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
   void _copyToClipboard(String text) {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('පිටපත් කරන ලදී')), // Copied to clipboard
+      SnackBar(
+          content: Text(tr('පිටපත් කරන ලදී', 'Copied'))), // Copied to clipboard
     );
   }
 
@@ -1378,7 +1406,7 @@ class _CustomerDetailScreenState extends State<CustomerDetailScreen>
   Future<void> _deleteCustomer(CustomerEntity customer) async {
     final confirmed = await ConfirmationDialog.showDelete(
       context,
-      title: 'ගනුදෙනුකරු මකා දමන්නද?',
+      title: tr('ගනුදෙනුකරු මකා දමන්නද?', 'Delete this customer?'),
       itemName: customer.name,
     );
 

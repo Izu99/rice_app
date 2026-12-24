@@ -152,7 +152,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'වී විස්තර', // Paddy Details
+            tr('වී විස්තර', 'Paddy details'), // Paddy Details
             style: AppTextStyles.titleSmall.copyWith(
               fontWeight: FontWeight.bold,
               color: AppColors.textPrimary,
@@ -165,9 +165,10 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
             onTap: state.tempItems.isNotEmpty
                 ? () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                            'තවදුරටත් අයිතම වෙනස් කිරීමට පෙර තිබෙන අයිතම ඉවත් කරන්න.'),
+                      SnackBar(
+                        content: Text(tr(
+                            'තවදුරටත් අයිතම වෙනස් කිරීමට පෙර තිබෙන අයිතම ඉවත් කරන්න.',
+                            'Clear the current items before changing this.')),
                         backgroundColor: AppColors.warning,
                         behavior: SnackBarBehavior.fixed,
                       ),
@@ -184,7 +185,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                       ? state.selectedVariety
                       : null,
                   decoration: InputDecoration(
-                    labelText: 'වී වර්ගය', // Paddy Variety
+                    labelText: tr('වී වර්ගය', 'Paddy type'), // Paddy Variety
                     prefixIcon:
                         const Icon(Icons.grass, color: AppColors.primary),
                     border: OutlineInputBorder(
@@ -226,7 +227,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                 fontSize: 18,
                 color: AppColors.success),
             decoration: InputDecoration(
-              labelText: 'මිල (රු/kg)', // Price per kg
+              labelText: tr('මිල (රු/kg)', 'Price (Rs/kg)'), // Price per kg
               hintText: '0.00',
               prefixIcon:
                   const Icon(Icons.payments_outlined, color: AppColors.success),
@@ -250,7 +251,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
             keyboardType: TextInputType.number,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
             decoration: InputDecoration(
-              labelText: 'මලු ගණන', // Number of Bags
+              labelText: tr('මලු ගණන', 'Number of bags'), // Number of Bags
               hintText: '0',
               prefixIcon: const Icon(Icons.shopping_bag_outlined,
                   color: AppColors.primary),
@@ -277,7 +278,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                 fontSize: 18,
                 color: AppColors.primary),
             decoration: InputDecoration(
-              labelText: 'මුළු බර', // Total Weight
+              labelText: tr('මුළු බර', 'Total weight'), // Total Weight
               hintText: '0.00',
               suffixText: 'kg',
               prefixIcon:
@@ -307,7 +308,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                 },
                 icon: const Icon(Icons.delete_sweep_outlined),
                 color: AppColors.error,
-                tooltip: 'වත්මන් අයිතම ඉවත් කරන්න',
+                tooltip: tr('වත්මන් අයිතම ඉවත් කරන්න', 'Clear current items'),
                 style: IconButton.styleFrom(
                   backgroundColor: AppColors.error.withOpacity(0.1),
                   padding: const EdgeInsets.all(16),
@@ -351,11 +352,11 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
 
     switch (state.status) {
       case BuyStatus.reviewing:
-        title = 'ඇණවුම පරීක්ෂා කිරීම'; // Review Order
+        title = tr('ඇණවුම පරීක්ෂා කිරීම', 'Review order'); // Review Order
         subtitle = 'Review Order';
         break;
       case BuyStatus.success:
-        title = 'ඇණවුම සාර්ථකයි'; // Order Complete
+        title = tr('ඇණවුම සාර්ථකයි', 'Order saved'); // Order Complete
         subtitle = 'Order Complete';
         break;
       default:
@@ -385,7 +386,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
           IconButton(
             icon: const Icon(Icons.delete_outline),
             onPressed: () => _showClearConfirmation(context),
-            tooltip: 'සියල්ල ඉවත් කරන්න',
+            tooltip: tr('සියල්ල ඉවත් කරන්න', 'Clear all'),
           ),
       ],
     );
@@ -403,7 +404,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
         children: [
           // Customer Selector
           CustomerSelector(
-            title: 'විකුණුම්කරු (ගොවියා)', // Seller
+            title: tr('විකුණුම්කරු (ගොවියා)', 'Seller (farmer)'), // Seller
             subtitle: '',
             selectedCustomer: state.selectedCustomer,
             onCustomerSelected: (customer) {
@@ -430,7 +431,9 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
           // Batch Table (Table 1)
           if (state.tempItems.isNotEmpty) ...[
             _buildSectionHeader(
-                'දැනට ඇතුළත් කළ අයිතම', 'මලු ${state.totalBags} ක එකතුවක්'),
+                tr('දැනට ඇතුළත් කළ අයිතම', 'Items entered now'),
+                tr('මලු ${state.totalBags} ක එකතුවක්',
+                    '${state.totalBags} bags in total')),
             const SizedBox(height: 12),
             TempItemsTable(
               items: state.tempItems,
@@ -551,8 +554,9 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.all(24.0),
         child: Text(
           state.selectedCustomer != null
-              ? '${state.selectedCustomer!.name} සඳහා මෑත ගනුදෙනු නැත'
-              : 'අද දින මෑත ගනුදෙනු නැත',
+              ? tr('${state.selectedCustomer!.name} සඳහා මෑත ගනුදෙනු නැත',
+                  'No recent transactions for ${state.selectedCustomer!.name}')
+              : tr('අද දින මෑත ගනුදෙනු නැත', 'No recent transactions today'),
           style:
               AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
         ),
@@ -594,7 +598,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'මලු',
+                        tr('මලු', 'Bags'),
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -612,7 +616,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'බර',
+                        tr('බර', 'Weight'),
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -630,7 +634,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        'මුදල',
+                        tr('මුදල', 'Amount'),
                         style: AppTextStyles.bodySmall.copyWith(
                           color: AppColors.textSecondary,
                         ),
@@ -688,24 +692,24 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
               children: [
                 Expanded(
                     flex: 3,
-                    child: Text('වර්ගය', // Type
+                    child: Text(tr('වර්ගය', 'Type'), // Type
                         style: AppTextStyles.bodySmall
                             .copyWith(fontWeight: FontWeight.bold))),
                 Expanded(
                     flex: 2,
-                    child: Text('මලු', // Bags
+                    child: Text(tr('මලු', 'Bags'), // Bags
                         style: AppTextStyles.bodySmall
                             .copyWith(fontWeight: FontWeight.bold),
                         textAlign: TextAlign.center)),
                 Expanded(
                     flex: 3,
-                    child: Text('බර', // Weight
+                    child: Text(tr('බර', 'Weight'), // Weight
                         style: AppTextStyles.bodySmall
                             .copyWith(fontWeight: FontWeight.bold),
                         textAlign: TextAlign.right)),
                 Expanded(
                     flex: 3,
-                    child: Text('මුදල', // Amount
+                    child: Text(tr('මුදල', 'Amount'), // Amount
                         style: AppTextStyles.bodySmall
                             .copyWith(fontWeight: FontWeight.bold),
                         textAlign: TextAlign.right)),
@@ -730,7 +734,8 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${state.selectedCustomer!.name} හට ගෙවිය යුතු මුළු මුදල',
+                    tr('${state.selectedCustomer!.name} හට ගෙවිය යුතු මුළු මුදල',
+                        'Total to pay ${state.selectedCustomer!.name}'),
                     style: AppTextStyles.bodyMedium.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppColors.primary,
@@ -741,7 +746,8 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'මුළු බර: ${totalSessionWeight.toStringAsFixed(2)} kg',
+                        tr('මුළු බර: ${totalSessionWeight.toStringAsFixed(2)} kg',
+                            'Total weight: ${totalSessionWeight.toStringAsFixed(2)} kg'),
                         style: AppTextStyles.bodySmall.copyWith(
                           fontWeight: FontWeight.bold,
                           color: AppColors.textSecondary,
@@ -794,7 +800,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
               children: [
                 Expanded(
                   child: _buildMetricTile(
-                    'මුළු මලු ගණන', // Total Bags
+                    tr('මුළු මලු ගණන', 'Total bags'), // Total Bags
                     state.totalBags.toString(),
                     Icons.shopping_bag_rounded,
                   ),
@@ -806,7 +812,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                 ),
                 Expanded(
                   child: _buildMetricTile(
-                    'මුළු බර', // Total Weight
+                    tr('මුළු බර', 'Total weight'), // Total Weight
                     '${state.totalPaddyWeight.toStringAsFixed(1)} kg',
                     Icons.scale_rounded,
                   ),
@@ -830,7 +836,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
             child: Column(
               children: [
                 Text(
-                  'මුළු එකතුව (TOTAL AMOUNT)',
+                  tr('මුළු එකතුව (TOTAL AMOUNT)', 'Total amount'),
                   style: TextStyle(
                     color: Colors.white.withOpacity(0.6),
                     fontSize: 11,
@@ -1001,13 +1007,15 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'අයිතම (${state.tempItems.length})', // Items
+                tr('අයිතම (${state.tempItems.length})',
+                    'Items (${state.tempItems.length})'), // Items
                 style: AppTextStyles.titleMedium.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
               ),
               Text(
-                'මලු ${state.totalBags} | ${state.totalWeight.toStringAsFixed(2)} kg',
+                tr('මලු ${state.totalBags} | ${state.totalWeight.toStringAsFixed(2)} kg',
+                    '${state.totalBags} bags | ${state.totalWeight.toStringAsFixed(2)} kg'),
                 style: AppTextStyles.bodyMedium.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -1047,7 +1055,8 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                             style: AppTextStyles.titleSmall,
                           ),
                           Text(
-                            'මලු ${item.bagsCount} × ${item.formattedWeight} @ ${item.formattedPrice}',
+                            tr('මලු ${item.bagsCount} × ${item.formattedWeight} @ ${item.formattedPrice}',
+                                '${item.bagsCount} bags × ${item.formattedWeight} @ ${item.formattedPrice}'),
                             style: AppTextStyles.bodySmall.copyWith(
                               color: AppColors.textSecondary,
                             ),
@@ -1068,8 +1077,8 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'එකතුව', // Subtotal
+              Text(
+                tr('එකතුව', 'Subtotal'), // Subtotal
                 style: AppTextStyles.titleMedium,
               ),
               Text(
@@ -1103,15 +1112,16 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'ඇණවුම් සාරාංශය', // Order Summary
+            tr('ඇණවුම් සාරාංශය', 'Order summary'), // Order Summary
             style: AppTextStyles.titleMedium.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 16),
-          _buildSummaryRow('එකතුව', state.formattedSubtotal), // Subtotal
           _buildSummaryRow(
-            'මුළු එකතුව', // Total
+              tr('එකතුව', 'Subtotal'), state.formattedSubtotal), // Subtotal
+          _buildSummaryRow(
+            tr('මුළු එකතුව', 'Total'), // Total
             state.formattedTotal,
             isTotal: true,
           ),
@@ -1170,17 +1180,17 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'අමතර විස්තර', // Additional Information
+            tr('අමතර විස්තර', 'More details'), // Additional Information
             style: AppTextStyles.titleMedium.copyWith(
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 16),
           TextField(
-            decoration: const InputDecoration(
-              labelText: 'වාහන අංකය', // Vehicle Number
+            decoration: InputDecoration(
+              labelText: tr('වාහන අංකය', 'Vehicle number'), // Vehicle Number
               prefixIcon: Icon(Icons.local_shipping),
-              hintText: 'උදා: WP ABC-1234',
+              hintText: tr('උදා: WP ABC-1234', 'e.g. WP ABC-1234'),
             ),
             onChanged: (value) {
               // TODO: context.read<BuyCubit>().updateVehicleNumber(value);
@@ -1188,10 +1198,10 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 16),
           TextField(
-            decoration: const InputDecoration(
-              labelText: 'සටහන්', // Notes
+            decoration: InputDecoration(
+              labelText: tr('සටහන්', 'Notes'), // Notes
               prefixIcon: Icon(Icons.note),
-              hintText: 'වෙනත් සටහන්...',
+              hintText: tr('වෙනත් සටහන්...', 'Other notes...'),
             ),
             maxLines: 3,
             onChanged: (value) {
@@ -1216,7 +1226,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'මුළු එකතුව', // Total Amount
+                    tr('මුළු එකතුව', 'Total'), // Total Amount
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -1252,7 +1262,7 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
                     const Icon(Icons.check_circle),
                     const SizedBox(width: 8),
                     Text(
-                      'අවසන් කරන්න', // Complete
+                      tr('අවසන් කරන්න', 'Finish'), // Complete
                       style: AppTextStyles.titleMedium.copyWith(
                         color: AppColors.white,
                         fontWeight: FontWeight.bold,
@@ -1299,10 +1309,12 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
     showDialog(
       context: context,
       builder: (dialogContext) => ConfirmationDialog(
-        title: 'ගනුදෙනුව අත්හරින්නද?', // Discard Transaction?
-        message: 'ඔබ තවමත් සුරැකී නැති අයිතම පවතී. ඔබට ඉවත් වීමට අවශ්‍යද?',
-        confirmLabel: 'ඔව්, ඉවත් වන්න',
-        cancelLabel: 'නැත',
+        title: tr('ගනුදෙනුව අත්හරින්නද?',
+            'Leave this transaction?'), // Discard Transaction?
+        message: tr('ඔබ තවමත් සුරැකී නැති අයිතම පවතී. ඔබට ඉවත් වීමට අවශ්‍යද?',
+            'Some items are not saved yet. Do you want to leave?'),
+        confirmLabel: tr('ඔව්, ඉවත් වන්න', 'Yes, leave'),
+        cancelLabel: tr('නැත', 'No'),
         isDangerous: true,
         onConfirm: () {
           // Dialog closes itself automatically
@@ -1359,10 +1371,12 @@ class _BuyScreenState extends State<BuyScreen> with WidgetsBindingObserver {
     showDialog(
       context: context,
       builder: (context) => ConfirmationDialog(
-        title: 'සියලු අයිතම ඉවත් කරන්නද?', // Clear All Items?
-        message: 'මෙමඟින් වත්මන් ගනුදෙනුවේ සියලුම අයිතම මකා දැමෙනු ඇත.',
-        confirmLabel: 'ඉවත් කරන්න',
-        cancelLabel: 'අවලංගු කරන්න',
+        title: tr(
+            'සියලු අයිතම ඉවත් කරන්නද?', 'Clear all items?'), // Clear All Items?
+        message: tr('මෙමඟින් වත්මන් ගනුදෙනුවේ සියලුම අයිතම මකා දැමෙනු ඇත.',
+            'This removes every item from the current transaction.'),
+        confirmLabel: tr('ඉවත් කරන්න', 'Clear'),
+        cancelLabel: tr('අවලංගු කරන්න', 'Cancel'),
         isDangerous: true,
         onConfirm: () {
           // Dialog closes itself automatically

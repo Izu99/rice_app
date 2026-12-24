@@ -87,30 +87,14 @@ const UserSchema = new mongoose.Schema({
 UserSchema.index({ companyId: 1 })
 UserSchema.index({ role: 1 })
 
-// Pre-save middleware: Hash password if modified
-UserSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next()
-
-  try {
-    // Slow on purpose, against guessing; quick only while the tests run
-    const saltRounds = process.env.NODE_ENV === 'test' ? 4 : 12
-    const salt = await bcrypt.genSalt(saltRounds)
-    this.password = await bcrypt.hash(this.password, salt)
-    // Whole seconds, the same as a token's issue time, so that a token made
-    // right after the change still works.
-    if (!this.isNew) this.passwordChangedAt = new Date(Math.floor(Date.now() / 1000) * 1000)
-    next()
-  } catch (error) {
-    next(error)
-  }
-})
-
-// Pre-save middleware: Convert email to lowercase
-UserSchema.pre('save', function (next) {
-  if (this.isModified('email')) {
-    this.email = this.email.toLowerCase()
-  }
-  next()
+// Hash the password whenever it changes
+UserSchema.pre('save', async function () {
+  if (!this.isModified('password')) return
+  // Slow on purpose, against guessing; quick only while the tests run
+  this.password = await bcrypt.hash(this.password, process.env.NODE_ENV === 'test' ? 4 : 12)
+  // Whole seconds, the same as a token's issue time, so that a token made
+  // right after the change still works.
+  if (!this.isNew) this.passwordChangedAt = new Date(Math.floor(Date.now() / 1000) * 1000)
 })
 
 // Method to compare passwords

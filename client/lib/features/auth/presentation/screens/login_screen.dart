@@ -323,7 +323,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 16),
         // Version info
         Text(
-          '${SiStrings.version} 1.0.0',
+          '${SiStrings.version} 1.1.0',
           style: AppTextStyles.bodySmall.copyWith(
             color: AppColors.textHint,
           ),

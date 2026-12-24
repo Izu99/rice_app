@@ -38,17 +38,42 @@ class _AddListingPageState extends State<AddListingPage> {
   String? _selectedDistrict;
 
   static const _categories = [
-    _CatOption(StoreCategory.paddy, 'Paddy (වී)', Icons.grass_rounded, Color(0xFF2E7D32)),
-    _CatOption(StoreCategory.rice, 'Rice (සහල්)', Icons.rice_bowl_rounded, Color(0xFFE65100)),
-    _CatOption(StoreCategory.riceMeal, 'Rice Bran / Flour (හාල් කුළු / පිටි)', Icons.grain_rounded, Color(0xFF6D4C41)),
-    _CatOption(StoreCategory.other, 'Other (වෙනත්)', Icons.category_rounded, Color(0xFF1565C0)),
+    _CatOption(StoreCategory.paddy, 'Paddy (වී)', Icons.grass_rounded,
+        Color(0xFF2E7D32)),
+    _CatOption(StoreCategory.rice, 'Rice (සහල්)', Icons.rice_bowl_rounded,
+        Color(0xFFE65100)),
+    _CatOption(StoreCategory.riceMeal, 'Rice Bran / Flour (හාල් කුළු / පිටි)',
+        Icons.grain_rounded, Color(0xFF6D4C41)),
+    _CatOption(StoreCategory.other, 'Other (වෙනත්)', Icons.category_rounded,
+        Color(0xFF1565C0)),
   ];
 
   static const _districts = [
-    'කොළඹ', 'ගම්පහ', 'කළුතර', 'කණ්ඩි', 'මාතලේ', 'නුවරඑළිය', 'ගාල්ල', 'මාතර',
-    'හම්බන්තොට', 'යාපනය', 'කිලිනොච්චිය', 'මන්නාරම', 'මුලතිව්', 'වවුනියාව',
-    'ත්‍රිකුණාමලය', 'බත්තිකලෝව', 'අම්පාර', 'කුරුණෑගල', 'පුත්තලම',
-    'අනුරාධපුර', 'පොළොන්නරුව', 'බදුල්ල', 'මොණරාගල', 'රත්නපුර', 'කෑගල්ල',
+    'කොළඹ',
+    'ගම්පහ',
+    'කළුතර',
+    'කණ්ඩි',
+    'මාතලේ',
+    'නුවරඑළිය',
+    'ගාල්ල',
+    'මාතර',
+    'හම්බන්තොට',
+    'යාපනය',
+    'කිලිනොච්චිය',
+    'මන්නාරම',
+    'මුලතිව්',
+    'වවුනියාව',
+    'ත්‍රිකුණාමලය',
+    'බත්තිකලෝව',
+    'අම්පාර',
+    'කුරුණෑගල',
+    'පුත්තලම',
+    'අනුරාධපුර',
+    'පොළොන්නරුව',
+    'බදුල්ල',
+    'මොණරාගල',
+    'රත්නපුර',
+    'කෑගල්ල',
   ];
 
   @override
@@ -89,11 +114,13 @@ class _AddListingPageState extends State<AddListingPage> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedCategory == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(SiStrings.selectCategory)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(SiStrings.selectCategory)));
       return;
     }
     if (_selectedDistrict == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(SiStrings.selectDistrictErr)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(SiStrings.selectDistrictErr)));
       return;
     }
 
@@ -127,7 +154,9 @@ class _AddListingPageState extends State<AddListingPage> {
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(widget.isEditing ? SiStrings.listingUpdated : SiStrings.listingAddedSuccess),
+          content: Text(widget.isEditing
+              ? SiStrings.listingUpdated
+              : SiStrings.listingAddedSuccess),
           backgroundColor: const Color(0xFF2E7D32),
         ),
       );
@@ -135,7 +164,10 @@ class _AddListingPageState extends State<AddListingPage> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(cubit.state.errorMessage ?? (widget.isEditing ? SiStrings.failedToUpdate : SiStrings.failedToAddListing)),
+          content: Text(cubit.state.errorMessage ??
+              (widget.isEditing
+                  ? SiStrings.failedToUpdate
+                  : SiStrings.failedToAddListing)),
           backgroundColor: Colors.red,
         ),
       );
@@ -147,8 +179,11 @@ class _AddListingPageState extends State<AddListingPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6FA),
       appBar: HAppBar(
-        title: widget.isEditing ? 'සංස්කරණය කරන්න' : 'ලැයිස්තු කරන්න',
-        subtitle: widget.isEditing ? SiStrings.editListing : SiStrings.addNewListing,
+        title: widget.isEditing
+            ? tr('සංස්කරණය කරන්න', 'Edit')
+            : tr('ලැයිස්තු කරන්න', 'Add a listing'),
+        subtitle:
+            widget.isEditing ? SiStrings.editListing : SiStrings.addNewListing,
       ),
       body: BlocBuilder<StoreCubit, StoreState>(
         builder: (context, state) {
@@ -174,7 +209,9 @@ class _AddListingPageState extends State<AddListingPage> {
                   controller: _varietyCtrl,
                   hint: 'e.g. සම්බා, BG 252, Rice Bran...',
                   icon: Icons.grain_rounded,
-                  validator: (v) => (v == null || v.trim().isEmpty) ? SiStrings.required : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? SiStrings.required
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -189,8 +226,12 @@ class _AddListingPageState extends State<AddListingPage> {
                             controller: _quantityCtrl,
                             hint: '0',
                             icon: Icons.scale_rounded,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d*'))],
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                  RegExp(r'^\d+\.?\d*'))
+                            ],
                           ),
                         ],
                       ),
@@ -206,8 +247,12 @@ class _AddListingPageState extends State<AddListingPage> {
                             controller: _priceCtrl,
                             hint: '0.00',
                             icon: Icons.attach_money_rounded,
-                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'^\d+\.?\d*'))],
+                            keyboardType: const TextInputType.numberWithOptions(
+                                decimal: true),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                  RegExp(r'^\d+\.?\d*'))
+                            ],
                           ),
                         ],
                       ),
@@ -228,7 +273,8 @@ class _AddListingPageState extends State<AddListingPage> {
                   keyboardType: TextInputType.phone,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   validator: (v) {
-                    if (v == null || v.trim().isEmpty) return SiStrings.required;
+                    if (v == null || v.trim().isEmpty)
+                      return SiStrings.required;
                     if (v.length < 9) return SiStrings.enterValidPhone;
                     return null;
                   },
@@ -249,14 +295,24 @@ class _AddListingPageState extends State<AddListingPage> {
                     onPressed: isSaving ? null : _save,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: _accentColor,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16)),
                       elevation: 0,
                     ),
                     child: isSaving
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white))
                         : Text(
-                            widget.isEditing ? SiStrings.updateListing : SiStrings.postListing,
-                            style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                            widget.isEditing
+                                ? SiStrings.updateListing
+                                : SiStrings.postListing,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold),
                           ),
                   ),
                 ),
@@ -270,7 +326,9 @@ class _AddListingPageState extends State<AddListingPage> {
   }
 
   Widget _buildSectionLabel(String text) {
-    return Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black54));
+    return Text(text,
+        style: const TextStyle(
+            fontSize: 13, fontWeight: FontWeight.w600, color: Colors.black54));
   }
 
   Widget _buildLockedCategory() {
@@ -290,9 +348,7 @@ class _AddListingPageState extends State<AddListingPage> {
           const SizedBox(width: 8),
           Text(opt.label,
               style: TextStyle(
-                  color: opt.color,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12)),
+                  color: opt.color, fontWeight: FontWeight.w600, fontSize: 12)),
           const SizedBox(width: 8),
           Text(SiStrings.cannotChange,
               style: TextStyle(color: Colors.grey[500], fontSize: 11)),
@@ -315,17 +371,29 @@ class _AddListingPageState extends State<AddListingPage> {
             decoration: BoxDecoration(
               color: isSelected ? opt.color : Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: isSelected ? opt.color : Colors.grey.shade300, width: 1.5),
+              border: Border.all(
+                  color: isSelected ? opt.color : Colors.grey.shade300,
+                  width: 1.5),
               boxShadow: isSelected
-                  ? [BoxShadow(color: opt.color.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 3))]
+                  ? [
+                      BoxShadow(
+                          color: opt.color.withOpacity(0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3))
+                    ]
                   : [],
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(opt.icon, color: isSelected ? Colors.white : opt.color, size: 18),
+                Icon(opt.icon,
+                    color: isSelected ? Colors.white : opt.color, size: 18),
                 const SizedBox(width: 8),
-                Text(opt.label, style: TextStyle(color: isSelected ? Colors.white : Colors.black87, fontWeight: FontWeight.w600, fontSize: 12)),
+                Text(opt.label,
+                    style: TextStyle(
+                        color: isSelected ? Colors.white : Colors.black87,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12)),
               ],
             ),
           ),
@@ -355,11 +423,20 @@ class _AddListingPageState extends State<AddListingPage> {
         prefixIcon: Icon(icon, size: 20, color: Colors.black38),
         filled: true,
         fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: _accentColor, width: 1.5)),
-        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Colors.red, width: 1.5)),
-        focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Colors.red, width: 1.5)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: _accentColor, width: 1.5)),
+        errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Colors.red, width: 1.5)),
+        focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Colors.red, width: 1.5)),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
     );
   }
@@ -367,16 +444,26 @@ class _AddListingPageState extends State<AddListingPage> {
   Widget _buildDistrictDropdown() {
     return DropdownButtonFormField<String>(
       value: _selectedDistrict,
-      hint: Text(SiStrings.selectDistrict, style: const TextStyle(fontSize: 13, color: Colors.black38)),
+      hint: Text(SiStrings.selectDistrict,
+          style: const TextStyle(fontSize: 13, color: Colors.black38)),
       onChanged: (v) => setState(() => _selectedDistrict = v),
-      items: _districts.map((d) => DropdownMenuItem(value: d, child: Text(d, style: const TextStyle(fontSize: 13)))).toList(),
+      items: _districts
+          .map((d) => DropdownMenuItem(
+              value: d, child: Text(d, style: const TextStyle(fontSize: 13))))
+          .toList(),
       decoration: InputDecoration(
-        prefixIcon: const Icon(Icons.location_on_rounded, size: 20, color: Colors.black38),
+        prefixIcon: const Icon(Icons.location_on_rounded,
+            size: 20, color: Colors.black38),
         filled: true,
         fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: _accentColor, width: 1.5)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: _accentColor, width: 1.5)),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       ),
     );
   }

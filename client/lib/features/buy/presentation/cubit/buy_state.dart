@@ -1,5 +1,6 @@
 // lib/features/buy/presentation/cubit/buy_state.dart
 
+import '../../../../core/constants/si_strings.dart';
 import 'package:equatable/equatable.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../data/models/customer_model.dart';
@@ -69,7 +70,7 @@ class TempBuyItem extends Equatable {
 
   /// Get display name
   String get displayName =>
-      '$variety ${itemType == ItemType.paddy ? 'වී' : 'සහල්'}';
+      '$variety ${itemType == ItemType.paddy ? tr('වී', 'Paddy') : tr('සහල්', 'Rice')}';
 
   /// Backward compatibility getters
   double get weightKg => totalWeight;

@@ -58,6 +58,7 @@ class RouteNames {
   static const String profileEdit = '/profile/edit';
   static const String settings = '/settings';
   static const String changePassword = '/profile/change-password';
+  static const String staff = '/profile/staff';
 
   // ==================== Super Admin Routes ====================
   static const String adminDashboard = '/admin';

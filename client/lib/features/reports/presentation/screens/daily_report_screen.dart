@@ -255,13 +255,13 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
       child: Row(
         children: [
           Expanded(
-            child: _buildPeriodTab('දිනය', ReportPeriod.day),
+            child: _buildPeriodTab(tr('දිනය', 'Day'), ReportPeriod.day),
           ),
           Expanded(
-            child: _buildPeriodTab('සතිය', ReportPeriod.week),
+            child: _buildPeriodTab(tr('සතිය', 'Week'), ReportPeriod.week),
           ),
           Expanded(
-            child: _buildPeriodTab('මාසය', ReportPeriod.month),
+            child: _buildPeriodTab(tr('මාසය', 'Month'), ReportPeriod.month),
           ),
         ],
       ),
@@ -430,7 +430,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
           children: [
             Expanded(
               child: _buildSummaryCard(
-                'මුළු මිලදී ගැනීම්', // Total Buy
+                tr('මුළු මිලදී ගැනීම්', 'Total purchases'), // Total Buy
                 _totalBuy,
                 AppColors.error,
                 Icons.arrow_downward,
@@ -439,7 +439,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: _buildSummaryCard(
-                'මුළු විකුණුම්', // Total Sell
+                tr('මුළු විකුණුම්', 'Total sales'), // Total Sell
                 _totalSell,
                 AppColors.success,
                 Icons.arrow_upward,
@@ -452,7 +452,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
           children: [
             Expanded(
               child: _buildSummaryCard(
-                'වියදම්', // Expenses
+                tr('වියදම්', 'Expenses'), // Expenses
                 _totalExpenses,
                 AppColors.warning,
                 Icons.money_off,
@@ -461,7 +461,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: _buildSummaryCard(
-                'ශුද්ධ ලාභය', // Net Profit
+                tr('ශුද්ධ ලාභය', 'Net profit'), // Net Profit
                 _profit,
                 _profit >= 0 ? AppColors.primary : AppColors.error,
                 Icons.account_balance_wallet,
@@ -751,7 +751,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
         ),
         child: Center(
           child: Text(
-            'ගනුදෙනු නැත',
+            tr('ගනුදෙනු නැත', 'No transactions'),
             style: AppTextStyles.bodyMedium
                 .copyWith(color: AppColors.textSecondary),
           ),
@@ -854,7 +854,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
         ),
         child: Center(
           child: Text(
-            'වියදම් නැත',
+            tr('වියදම් නැත', 'No expenses'),
             style: AppTextStyles.bodyMedium
                 .copyWith(color: AppColors.textSecondary),
           ),
@@ -902,7 +902,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        expense.category.sinhalaName,
+                        expense.category.displayNameLocal,
                         style: AppTextStyles.bodyMedium
                             .copyWith(fontWeight: FontWeight.bold),
                       ),

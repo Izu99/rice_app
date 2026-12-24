@@ -190,7 +190,7 @@ TransactionSchema.index({ companyId: 1, transactionDate: -1 })
 TransactionSchema.index({ companyId: 1, customerId: 1, transactionDate: -1 })
 
 // Totals always follow from the items, whatever the caller set.
-TransactionSchema.pre('validate', function (next) {
+TransactionSchema.pre('validate', function () {
   this.items.forEach(item => { item.totalPrice = money(item.weightKg * item.pricePerKg) })
   this.totalWeightKg = kilos(this.items.reduce((sum, item) => sum + item.weightKg, 0))
   this.totalBags = this.items.reduce((sum, item) => sum + (item.bags || 0), 0)
@@ -204,7 +204,6 @@ TransactionSchema.pre('validate', function (next) {
     if (this.balance <= 0) this.status = 'completed'
     else this.status = this.paidAmount > 0 ? 'partially_paid' : 'pending'
   }
-  next()
 })
 
 // The random end keeps two sales in the same second apart.

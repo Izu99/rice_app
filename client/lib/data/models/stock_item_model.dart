@@ -1,5 +1,6 @@
 // lib/data/models/stock_item_model.dart
 
+import '../../core/constants/si_strings.dart';
 import 'package:equatable/equatable.dart';
 import '../../core/constants/enums.dart';
 import '../../core/constants/db_constants.dart';
@@ -445,7 +446,7 @@ class StockItemModel extends Equatable {
 
   /// Get display type name
   String get displayType =>
-      type == ItemType.paddy ? 'වී (Paddy)' : 'සහල් (Rice)';
+      type == ItemType.paddy ? tr('වී', 'Paddy') : tr('සහල්', 'Rice');
 
   /// Get display type name (English only)
   String get displayTypeEn => type == ItemType.paddy ? 'Paddy' : 'Rice';
@@ -454,7 +455,7 @@ class StockItemModel extends Equatable {
   String get typeDisplayNameSinhala => type == ItemType.paddy ? 'වී' : 'සහල්';
 
   /// Get full display name (variety + type in Sinhala)
-  String get displayName => '$variety $typeDisplayNameSinhala';
+  String get displayName => '$variety $displayType';
 
   /// Check if stock is low
   bool get isLowStock =>

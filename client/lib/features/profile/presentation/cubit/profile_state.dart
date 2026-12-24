@@ -41,7 +41,7 @@ class ProfileState extends Equatable {
     this.language = 'si',
     this.lastSyncTime,
     this.pendingSyncCount = 0,
-    this.appVersion = '1.0.0',
+    this.appVersion = '1.1.0',
   });
 
   factory ProfileState.initial() => const ProfileState();

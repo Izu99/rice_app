@@ -538,7 +538,8 @@ class CustomersCubit extends Cubit<CustomersState> {
 
   /// Fetch full details (including line items) for a single transaction
   Future<TransactionEntity?> getTransactionDetail(String transactionId) async {
-    final result = await _transactionRepository.getTransactionById(transactionId);
+    final result =
+        await _transactionRepository.getTransactionById(transactionId);
     return result.fold((l) => null, (r) => r);
   }
 
@@ -577,8 +578,8 @@ class CustomersCubit extends Cubit<CustomersState> {
 
         emit(state.copyWith(
           formStatus: CustomerFormStatus.success,
-          formSuccessMessage:
-              'ගෙවීම සාර්ථකව සිදු කරන ලදී', // Payment successful
+          formSuccessMessage: tr('ගෙවීම සාර්ථකව සිදු කරන ලදී',
+              'Payment saved'), // Payment successful
         ));
       },
     );
@@ -591,8 +592,7 @@ class CustomersCubit extends Cubit<CustomersState> {
   /// rather than silently paying only the first transaction like before.
   Future<void> payAllOutstanding() async {
     final customer = state.selectedCustomer;
-    if (customer == null ||
-        state.formStatus == CustomerFormStatus.submitting) {
+    if (customer == null || state.formStatus == CustomerFormStatus.submitting) {
       return;
     }
 
@@ -632,7 +632,8 @@ class CustomersCubit extends Cubit<CustomersState> {
     await loadCustomerDetail(customer.id);
     emit(state.copyWith(
       formStatus: CustomerFormStatus.success,
-      formSuccessMessage: 'සියලුම හිඟ මුදල් ගෙවන ලදී', // All outstanding paid
+      formSuccessMessage: tr('සියලුම හිඟ මුදල් ගෙවන ලදී',
+          'All outstanding amounts are paid'), // All outstanding paid
     ));
   }
 

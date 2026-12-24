@@ -1,5 +1,6 @@
 // lib/features/auth/presentation/screens/splash_screen.dart
 
+import '../../../../core/constants/si_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -134,7 +135,7 @@ class _SplashScreenState extends State<SplashScreen>
 
               // Tagline
               Text(
-                'සහල් මෝල් කළමනාකරණය',
+                tr('සහල් මෝල් කළමනාකරණය', 'Rice mill management'),
                 style: AppTextStyles.bodyLarge.copyWith(
                   color: AppColors.white.withOpacity(0.8),
                 ),

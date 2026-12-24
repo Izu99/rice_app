@@ -123,11 +123,10 @@ MillingRecordSchema.index({ paddyItemId: 1 })
 MillingRecordSchema.index({ clientId: 1 }, { unique: true, sparse: true })
 
 // Pre-save middleware to calculate actual percentage
-MillingRecordSchema.pre('save', function (next) {
+MillingRecordSchema.pre('save', function () {
   if (this.inputPaddyKg > 0 && (this.outputRiceKg !== undefined && this.outputRiceKg !== null)) {
     this.actualPercentage = (this.outputRiceKg / this.inputPaddyKg) * 100
   }
-  next()
 })
 
 // The random end keeps two batches in the same minute apart.

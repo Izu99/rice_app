@@ -5,6 +5,7 @@ const companyGuard = require('../middleware/companyGuard')
 const roleGuard = require('../middleware/roleGuard')
 const { loginAccountLimiter } = require('../middleware/rateLimiter')
 const authController = require('../controllers/authController')
+const staff = require('../controllers/staffController')
 const Company = require('../models/Company')
 const User = require('../models/User')
 const Customer = require('../models/Customer')
@@ -13,10 +14,10 @@ const profit = require('../services/profitService')
 const customers = require('../services/customerService')
 const { action, successResponse } = require('../utils/responseHandler')
 const { AppError, money } = require('../utils/validate')
-const { publicEmail } = require('../utils/accounts')
 const companyView = require('../utils/companyView')
 const applyCompanyUpdate = require('../utils/companyUpdate')
 
+require('../utils/idParam')(router)
 router.use(auth, companyGuard)
 
 const own = async (req) => {
@@ -36,21 +37,9 @@ router.put('/profile', roleGuard.owner, action('Error saving company profile', a
   return successResponse(res, 'Company profile updated successfully', { company: companyView(company) })
 }))
 
-router.get('/users', roleGuard.owner, action('Error loading users', async (req, res) => {
-  const users = await User.find({ companyId: (await own(req))._id }).sort({ createdAt: -1 })
-  return successResponse(res, 'Company users retrieved successfully', {
-    users: users.map(u => ({
-      id: u._id,
-      name: u.name,
-      email: publicEmail(u.email),
-      phone: u.phone,
-      role: u.effectiveRole(),
-      isActive: u.isActive,
-      lastLoginAt: u.lastLoginAt,
-      createdAt: u.createdAt
-    }))
-  })
-}))
+router.get('/users', roleGuard.owner, staff.list)
+router.post('/users', roleGuard.owner, staff.create)
+router.put('/users/:id', roleGuard.owner, staff.update)
 
 router.get('/statistics', roleGuard.read, action('Error loading statistics', async (req, res) => {
   const [f, owed, totalCustomers, totalStockItems, totalUsers] = await Promise.all([

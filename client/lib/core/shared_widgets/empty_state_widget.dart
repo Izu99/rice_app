@@ -1,3 +1,4 @@
+import '../../core/constants/si_strings.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -43,9 +44,10 @@ class EmptyStateWidget extends StatelessWidget {
   factory EmptyStateWidget.noCustomers({VoidCallback? onAddCustomer}) {
     return EmptyStateWidget(
       icon: Icons.people_outline,
-      title: 'ගනුදෙනුකරුවන් නැත', // No Customers Yet
-      subtitle: 'පළමු ගනුදෙනුකරු එක් කර ආරම්භ කරන්න',
-      actionLabel: 'ගනුදෙනුකරුවෙකු එක් කරන්න',
+      title: tr('ගනුදෙනුකරුවන් නැත', 'No customers'), // No Customers Yet
+      subtitle: tr('පළමු ගනුදෙනුකරු එක් කර ආරම්භ කරන්න',
+          'Add your first customer to start'),
+      actionLabel: tr('ගනුදෙනුකරුවෙකු එක් කරන්න', 'Add a customer'),
       actionIcon: Icons.person_add_outlined,
       onAction: onAddCustomer,
     );
@@ -55,9 +57,10 @@ class EmptyStateWidget extends StatelessWidget {
   factory EmptyStateWidget.noTransactions({VoidCallback? onCreateTransaction}) {
     return EmptyStateWidget(
       icon: Icons.receipt_long_outlined,
-      title: 'ගනුදෙනු නැත', // No Transactions
-      subtitle: 'ඔබගේ ගනුදෙනු මෙහි දිස්වනු ඇත',
-      actionLabel: 'නව ගනුදෙනුවක්',
+      title: tr('ගනුදෙනු නැත', 'No transactions'), // No Transactions
+      subtitle: tr(
+          'ඔබගේ ගනුදෙනු මෙහි දිස්වනු ඇත', 'Your transactions will appear here'),
+      actionLabel: tr('නව ගනුදෙනුවක්', 'New transaction'),
       actionIcon: Icons.add,
       onAction: onCreateTransaction,
     );
@@ -67,9 +70,9 @@ class EmptyStateWidget extends StatelessWidget {
   factory EmptyStateWidget.noStock({VoidCallback? onAddStock}) {
     return EmptyStateWidget(
       icon: Icons.inventory_2_outlined,
-      title: 'තොගය හිස්ව ඇත', // Stock Empty
-      subtitle: 'ඔබගේ තොගයට අයිතම එක් කරන්න',
-      actionLabel: 'තොග එක් කරන්න',
+      title: tr('තොගය හිස්ව ඇත', 'Stock is empty'), // Stock Empty
+      subtitle: tr('ඔබගේ තොගයට අයිතම එක් කරන්න', 'Add items to your stock'),
+      actionLabel: tr('තොග එක් කරන්න', 'Add stock'),
       actionIcon: Icons.add_box_outlined,
       onAction: onAddStock,
     );
@@ -82,11 +85,12 @@ class EmptyStateWidget extends StatelessWidget {
   }) {
     return EmptyStateWidget(
       icon: Icons.search_off,
-      title: 'ප්‍රතිඵල නැත', // No Results Found
+      title: tr('ප්‍රතිඵල නැත', 'No results'), // No Results Found
       subtitle: query.isNotEmpty
-          ? '"$query" සඳහා ප්‍රතිඵල හමු නොවීය'
-          : 'වෙනත් පදයක් සොයා බලන්න',
-      actionLabel: onClearSearch != null ? 'සෙවුම ඉවත් කරන්න' : null,
+          ? tr('"$query" සඳහා ප්‍රතිඵල හමු නොවීය', 'No results for "$query"')
+          : tr('වෙනත් පදයක් සොයා බලන්න', 'Try another word'),
+      actionLabel:
+          onClearSearch != null ? tr('සෙවුම ඉවත් කරන්න', 'Clear search') : null,
       actionIcon: Icons.clear,
       onAction: onClearSearch,
     );
@@ -96,9 +100,11 @@ class EmptyStateWidget extends StatelessWidget {
   factory EmptyStateWidget.noInternet({VoidCallback? onRetry}) {
     return EmptyStateWidget(
       icon: Icons.wifi_off_outlined,
-      title: 'අන්තර්ජාල සම්බන්ධතාවය නැත', // No Internet Connection
-      subtitle: 'කරුණාකර ඔබගේ සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න',
-      actionLabel: 'නැවත උත්සාහ කරන්න',
+      title: tr('අන්තර්ජාල සම්බන්ධතාවය නැත',
+          'No internet connection'), // No Internet Connection
+      subtitle: tr('කරුණාකර ඔබගේ සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න',
+          'Check your connection and try again'),
+      actionLabel: tr('නැවත උත්සාහ කරන්න', 'Try again'),
       actionIcon: Icons.refresh,
       onAction: onRetry,
       iconColor: AppColors.warning,
@@ -112,9 +118,12 @@ class EmptyStateWidget extends StatelessWidget {
   }) {
     return EmptyStateWidget(
       icon: Icons.error_outline,
-      title: 'දෝෂයක් සිදු විය', // Something Went Wrong
-      subtitle: message ?? 'අනපේක්ෂිත දෝෂයක් සිදු විය',
-      actionLabel: onRetry != null ? 'නැවත උත්සාහ කරන්න' : null,
+      title:
+          tr('දෝෂයක් සිදු විය', 'Something went wrong'), // Something Went Wrong
+      subtitle: message ??
+          tr('අනපේක්ෂිත දෝෂයක් සිදු විය', 'An unexpected error happened'),
+      actionLabel:
+          onRetry != null ? tr('නැවත උත්සාහ කරන්න', 'Try again') : null,
       actionIcon: Icons.refresh,
       onAction: onRetry,
       iconColor: AppColors.error,
@@ -124,10 +133,11 @@ class EmptyStateWidget extends StatelessWidget {
 
   /// No notifications
   factory EmptyStateWidget.noNotifications() {
-    return const EmptyStateWidget(
+    return EmptyStateWidget(
       icon: Icons.notifications_none_outlined,
-      title: 'දැනුම්දීම් නැත', // No Notifications
-      subtitle: 'ඔබ සියලු දැනුම්දීම් දැක ඇත!',
+      title: tr('දැනුම්දීම් නැත', 'No notifications'), // No Notifications
+      subtitle:
+          tr('ඔබ සියලු දැනුම්දීම් දැක ඇත!', 'You have seen all notifications'),
     );
   }
 
@@ -135,9 +145,9 @@ class EmptyStateWidget extends StatelessWidget {
   factory EmptyStateWidget.emptyCart({VoidCallback? onBrowse}) {
     return EmptyStateWidget(
       icon: Icons.shopping_cart_outlined,
-      title: 'අයිතම එක් කර නැත', // No Items Added
-      subtitle: 'ඉදිරියට යාමට අයිතම එක් කරන්න',
-      actionLabel: onBrowse != null ? 'අයිතම එක් කරන්න' : null,
+      title: tr('අයිතම එක් කර නැත', 'No items added'), // No Items Added
+      subtitle: tr('ඉදිරියට යාමට අයිතම එක් කරන්න', 'Add items to continue'),
+      actionLabel: onBrowse != null ? tr('අයිතම එක් කරන්න', 'Add items') : null,
       actionIcon: Icons.add_shopping_cart,
       onAction: onBrowse,
     );
@@ -150,11 +160,14 @@ class EmptyStateWidget extends StatelessWidget {
   }) {
     return EmptyStateWidget(
       icon: Icons.analytics_outlined,
-      title: 'තොරතුරු නැත', // No Data Available
+      title: tr('තොරතුරු නැත', 'No data'), // No Data Available
       subtitle: dateRange != null
-          ? '$dateRange සඳහා තොරතුරු හමු නොවීය'
-          : 'තෝරාගත් කාලය සඳහා තොරතුරු හමු නොවීය',
-      actionLabel: onChangeDateRange != null ? 'කාලය වෙනස් කරන්න' : null,
+          ? tr('$dateRange සඳහා තොරතුරු හමු නොවීය', 'No data for $dateRange')
+          : tr('තෝරාගත් කාලය සඳහා තොරතුරු හමු නොවීය',
+              'No data for the chosen dates'),
+      actionLabel: onChangeDateRange != null
+          ? tr('කාලය වෙනස් කරන්න', 'Change dates')
+          : null,
       actionIcon: Icons.date_range,
       onAction: onChangeDateRange,
     );
@@ -164,10 +177,12 @@ class EmptyStateWidget extends StatelessWidget {
   factory EmptyStateWidget.comingSoon({String? featureName}) {
     return EmptyStateWidget(
       icon: Icons.construction_outlined,
-      title: 'ළඟදීම බලාපොරොත්තු වන්න', // Coming Soon
+      title: tr('ළඟදීම බලාපොරොත්තු වන්න', 'Coming soon'), // Coming Soon
       subtitle: featureName != null
-          ? '$featureName සඳහා වැඩ කටයුතු සිදු වෙමින් පවතී'
-          : 'මෙම අංගය සඳහා වැඩ කටයුතු සිදු වෙමින් පවතී',
+          ? tr('$featureName සඳහා වැඩ කටයුතු සිදු වෙමින් පවතී',
+              '$featureName is being worked on')
+          : tr('මෙම අංගය සඳහා වැඩ කටයුතු සිදු වෙමින් පවතී',
+              'This is being worked on'),
       iconColor: AppColors.info,
       iconBackgroundColor: AppColors.infoLight,
     );
@@ -177,9 +192,10 @@ class EmptyStateWidget extends StatelessWidget {
   factory EmptyStateWidget.maintenance({VoidCallback? onRetry}) {
     return EmptyStateWidget(
       icon: Icons.engineering_outlined,
-      title: 'නඩත්තු කටයුතු සිදු වේ', // Under Maintenance
-      subtitle: 'අප ඉක්මනින් නැවත පැමිණෙනු ඇත',
-      actionLabel: onRetry != null ? 'යාවත්කාලීන කරන්න' : null,
+      title:
+          tr('නඩත්තු කටයුතු සිදු වේ', 'Under maintenance'), // Under Maintenance
+      subtitle: tr('අප ඉක්මනින් නැවත පැමිණෙනු ඇත', 'We will be back soon'),
+      actionLabel: onRetry != null ? tr('යාවත්කාලීන කරන්න', 'Refresh') : null,
       actionIcon: Icons.refresh,
       onAction: onRetry,
       iconColor: AppColors.warning,

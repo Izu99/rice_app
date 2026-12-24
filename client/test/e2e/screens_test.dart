@@ -73,6 +73,28 @@ void main() {
       }
     }
 
+    Future<void> shoot(String path) async {
+      if (_shots == null) return;
+      await tester.runAsync(() async {
+        final image = await (boundary.currentContext!.findRenderObject()
+                as RenderRepaintBoundary)
+            .toImage();
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        final name = path.replaceAll(RegExp(r'[^a-z]+'), '_');
+        File('$_shots/${_size}_${SiStrings.code}$name.png')
+            .writeAsBytesSync(png!.buffer.asUint8List());
+      });
+    }
+
+    // Saving waits for the server, which is slower on a busy computer
+    Future<void> formCloses(Finder save) async {
+      for (var i = 0; i < 20 && save.evaluate().isNotEmpty; i++) {
+        await settle();
+      }
+      expect(save, findsNothing, reason: 'the staff form did not save');
+      await settle();
+    }
+
     final router = sl<AppRouter>().router;
     Future<void> open(String path, {Widget? page}) async {
       where = '${SiStrings.code} $path';
@@ -100,17 +122,7 @@ void main() {
         position.jumpTo(0);
         await tester.pump();
       }
-      if (_shots != null) {
-        await tester.runAsync(() async {
-          final image = await (boundary.currentContext!.findRenderObject()
-                  as RenderRepaintBoundary)
-              .toImage();
-          final png = await image.toByteData(format: ui.ImageByteFormat.png);
-          final name = path.replaceAll(RegExp(r'[^a-z]+'), '_');
-          File('$_shots/${_size}_${SiStrings.code}$name.png')
-              .writeAsBytesSync(png!.buffer.asUint8List());
-        });
-      }
+      await shoot(path);
       if (page != null) {
         tester.state<NavigatorState>(find.byType(Navigator).first).pop();
         await settle();
@@ -185,8 +197,49 @@ void main() {
         '/prices/add',
         '/prices/district/Polonnaruwa',
         '/profile',
+        '/profile/staff',
       ]) {
         await open(path);
+      }
+
+      // The owner adds a staff login through the form, then turns it off
+      if (language == _languages.split(',').first) {
+        await open('/profile/staff');
+        await tester.tap(find.byIcon(Icons.person_add_alt_1_rounded));
+        await settle();
+        await shoot('/profile/staff/form');
+        final save = find.byType(FilledButton);
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await settle();
+        expect(save, findsOneWidget, reason: 'an empty form must not save');
+        final fields = find.byType(TextFormField);
+        await tester.enterText(fields.at(0), 'Nimal Perera');
+        await tester.enterText(fields.at(1), '0779876543');
+        await tester.enterText(fields.at(2), password);
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await formCloses(save);
+
+        // The new person is last, below the edge of a small phone
+        final row = find.widgetWithText(ListTile, 'Nimal Perera');
+        await tester.scrollUntilVisible(row, 100,
+            scrollable: find.byType(Scrollable).last);
+        await tester.ensureVisible(row);
+        await tester.pump();
+        await tester.tap(row);
+        await settle();
+        await tester.ensureVisible(find.byType(Switch));
+        await tester.pump();
+        await tester.tap(find.byType(Switch));
+        await tester.pump();
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await formCloses(save);
+        await tester.scrollUntilVisible(row, 100,
+            scrollable: find.byType(Scrollable).last);
+        expect(
+            find.textContaining(tr('අක්‍රියයි', 'Turned off')), findsOneWidget);
       }
       await open('/store', page: const StoreHomePage());
       await open('/store/add',

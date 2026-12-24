@@ -1,5 +1,6 @@
 // lib/features/customers/presentation/widgets/customer_card.dart
 
+import '../../../../core/constants/si_strings.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/constants/enums.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -245,7 +246,7 @@ class CustomerCard extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            type.displayName,
+            tr(type.sinhalaName, type.displayName),
             style:
                 (compact ? AppTextStyles.labelSmall : AppTextStyles.labelMedium)
                     .copyWith(

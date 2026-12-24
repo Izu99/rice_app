@@ -49,7 +49,8 @@ class _StockReportScreenState extends State<StockReportScreen> {
           Icon(Icons.inventory_2_outlined, size: 64, color: AppColors.grey400),
           const SizedBox(height: 16),
           Text(
-            state.errorMessage ?? 'තොග දත්ත පූරණය වෙමින් පවතී...',
+            state.errorMessage ??
+                tr('තොග දත්ත පූරණය වෙමින් පවතී...', 'Loading stock data...'),
             textAlign: TextAlign.center,
             style: AppTextStyles.bodyLarge
                 .copyWith(color: AppColors.textSecondary),
@@ -73,7 +74,8 @@ class _StockReportScreenState extends State<StockReportScreen> {
           _buildSummaryCards(totalValue, lowStockCount),
           const SizedBox(height: 24),
           Text(
-            'දැනට පවතින තොග විස්තරය', // Current Stock Details
+            tr('දැනට පවතින තොග විස්තරය',
+                'Current stock'), // Current Stock Details
             style: AppTextStyles.titleMedium.copyWith(
               fontWeight: FontWeight.bold,
               fontSize: 20,
@@ -164,7 +166,7 @@ class _StockReportScreenState extends State<StockReportScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: const Center(child: Text('තොග අයිතම නොමැත')),
+        child: Center(child: Text(tr('තොග අයිතම නොමැත', 'No stock items'))),
       );
     }
 

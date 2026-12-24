@@ -1,3 +1,4 @@
+import '../../core/constants/si_strings.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -160,7 +161,8 @@ class _PasswordTextFieldState extends State<PasswordTextField> {
     return CustomTextField(
       controller: widget.controller,
       label: widget.label,
-      hint: widget.hint ?? 'මුරපදය ඇතුළත් කරන්න', // Enter password
+      hint: widget.hint ??
+          tr('මුරපදය ඇතුළත් කරන්න', 'Enter your password'), // Enter password
       errorText: widget.errorText,
       obscureText: _obscureText,
       prefixIcon: Icons.lock_outline,
@@ -202,7 +204,7 @@ class PhoneTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomTextField(
       controller: controller,
-      label: label ?? 'දුරකථන අංකය', // Phone Number
+      label: label ?? tr('දුරකථන අංකය', 'Phone number'), // Phone Number
       hint: hint ?? '07X XXX XXXX',
       errorText: errorText,
       prefixIcon: Icons.phone_outlined,
@@ -318,7 +320,7 @@ class _SearchTextFieldState extends State<SearchTextField> {
       style: AppTextStyles.bodyMedium,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        hintText: widget.hint ?? 'සොයන්න...', // Search...
+        hintText: widget.hint ?? tr('සොයන්න...', 'Search...'), // Search...
         prefixIcon: const Icon(Icons.search, color: AppColors.grey500),
         suffixIcon: _controller.text.isNotEmpty
             ? IconButton(

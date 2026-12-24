@@ -93,11 +93,10 @@ StockItemSchema.set('toJSON', { virtuals: true })
 StockItemSchema.set('toObject', { virtuals: true })
 
 // Pre-save middleware to set avgPurchasePrice if not set
-StockItemSchema.pre('save', function (next) {
+StockItemSchema.pre('save', function () {
   if (!this.avgPurchasePrice && this.pricePerKg > 0) {
     this.avgPurchasePrice = this.pricePerKg
   }
-  next()
 })
 
 // Method to get item details with status

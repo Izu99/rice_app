@@ -412,8 +412,9 @@ class _DetailedDashboardScreenState extends State<DetailedDashboardScreen>
                     fontSize: 12,
                   ),
                   children: [
-                    const TextSpan(
-                      text: 'වැඩි විස්තර සඳහා ඔබන්න',
+                    TextSpan(
+                      text:
+                          tr('වැඩි විස්තර සඳහා ඔබන්න', 'Tap for more details'),
                       style: TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 10,
@@ -486,14 +487,14 @@ class _DetailedDashboardScreenState extends State<DetailedDashboardScreen>
                       final date = DateTime.parse(dateStr);
                       // E.g., "Mon", "Tue"
                       // Need simple date formatter
-                      const days = [
-                        'සඳුදා',
-                        'අඟහ',
-                        'බදාදා',
-                        'බ්‍රහස්',
-                        'සිකු',
-                        'සෙන',
-                        'ඉරිදා'
+                      final days = [
+                        tr('සඳුදා', 'Mon'),
+                        tr('අඟහ', 'Tue'),
+                        tr('බදාදා', 'Wed'),
+                        tr('බ්‍රහස්', 'Thu'),
+                        tr('සිකු', 'Fri'),
+                        tr('සෙන', 'Sat'),
+                        tr('ඉරිදා', 'Sun')
                       ];
                       label = days[date.weekday - 1];
                     } catch (_) {}
@@ -669,7 +670,7 @@ class _DetailedDashboardScreenState extends State<DetailedDashboardScreen>
                         PieChartSectionData(
                           color: AppColors.grey300,
                           value: 1,
-                          title: 'තොග නොමැත',
+                          title: tr('තොග නොමැත', 'No stock'),
                           radius: 50,
                           titleStyle: const TextStyle(
                             color: AppColors.textSecondary,
@@ -739,12 +740,12 @@ class _DetailedDashboardScreenState extends State<DetailedDashboardScreen>
           _buildMetricRow(
               SiStrings.paddyPurchases,
               '${state.totalPaddyBoughtKg.toStringAsFixed(0)} kg',
-              'ප්‍රමාණය',
+              tr('ප්‍රමාණය', 'Quantity'),
               AppColors.success),
           _buildMetricRow(
               SiStrings.sellRice,
               '${state.totalRiceSoldKg.toStringAsFixed(0)} kg',
-              'ප්‍රමාණය',
+              tr('ප්‍රමාණය', 'Quantity'),
               AppColors.info),
         ],
       ),

@@ -1,3 +1,4 @@
+import '../../core/constants/si_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -32,13 +33,13 @@ class ConfirmationDialog extends StatelessWidget {
   final VoidCallback? onConfirm;
   final VoidCallback? onCancel;
 
-  const ConfirmationDialog({
+  ConfirmationDialog({
     super.key,
     required this.title,
     required this.message,
     this.subtitle,
-    this.confirmLabel = 'තහවුරු කරන්න', // Confirm
-    this.cancelLabel = 'අවලංගු කරන්න', // Cancel
+    String? confirmLabel,
+    String? cancelLabel,
     this.confirmColor,
     this.cancelColor,
     this.icon,
@@ -49,7 +50,8 @@ class ConfirmationDialog extends StatelessWidget {
     this.customContent,
     this.onConfirm,
     this.onCancel,
-  });
+  })  : confirmLabel = confirmLabel ?? tr('තහවුරු කරන්න', 'Confirm'),
+        cancelLabel = cancelLabel ?? tr('අවලංගු කරන්න', 'Cancel');
 
   /// Show confirmation dialog and return result
   static Future<bool> show(
@@ -57,8 +59,8 @@ class ConfirmationDialog extends StatelessWidget {
     required String title,
     required String message,
     String? subtitle,
-    String confirmLabel = 'තහවුරු කරන්න', // Confirm
-    String cancelLabel = 'අවලංගු කරන්න', // Cancel
+    String? confirmLabel,
+    String? cancelLabel,
     Color? confirmColor,
     Color? cancelColor,
     IconData? icon,
@@ -95,17 +97,20 @@ class ConfirmationDialog extends StatelessWidget {
   /// Show delete confirmation
   static Future<bool> showDelete(
     BuildContext context, {
-    String title = 'මකා දමන්නද?', // Delete?
+    String? title,
     required String itemName,
     String? additionalMessage,
   }) {
     return show(
       context,
-      title: title,
-      message: '"$itemName" ස්ථිරවම මකා දැමේ.',
-      subtitle: 'මෙය නැවත ආපසු හැරවිය නොහැක.${additionalMessage != null ? '\n$additionalMessage' : ''}',
-      confirmLabel: 'ඔව්, මකා දමන්න', // Yes, Delete
-      cancelLabel: 'නැත, ආපසු යන්න', // No, Go Back
+      title: title ?? tr('මකා දමන්නද?', 'Delete?'),
+      message: tr('"$itemName" ස්ථිරවම මකා දැමේ.',
+          '"$itemName" will be deleted for good.'),
+      subtitle: tr(
+          'මෙය නැවත ආපසු හැරවිය නොහැක.${additionalMessage != null ? '\n$additionalMessage' : ''}',
+          'This cannot be undone.${additionalMessage != null ? '\n$additionalMessage' : ''}'),
+      confirmLabel: tr('ඔව්, මකා දමන්න', 'Yes, delete'), // Yes, Delete
+      cancelLabel: tr('නැත, ආපසු යන්න', 'No, go back'), // No, Go Back
       type: DialogType.danger,
       isDangerous: true,
       icon: Icons.delete_forever_outlined,
@@ -117,10 +122,11 @@ class ConfirmationDialog extends StatelessWidget {
   static Future<bool> showDiscardChanges(BuildContext context) {
     return show(
       context,
-      title: 'ඉවත් වන්නද?', // Discard Changes?
-      message:
+      title: tr('ඉවත් වන්නද?', 'Leave?'), // Discard Changes?
+      message: tr(
           'ඔබ සිදු කළ වෙනස්කම් සුරැකී නොමැත. ඒවා ඉවත් කිරීමට ඔබට විශ්වාසද?',
-      confirmLabel: 'ඉවත් වන්න', // Discard
+          'Your changes are not saved. Do you want to leave without saving?'),
+      confirmLabel: tr('ඉවත් වන්න', 'Leave'), // Discard
       type: DialogType.warning,
       isDangerous: true,
       icon: Icons.warning_amber_outlined,
@@ -131,11 +137,13 @@ class ConfirmationDialog extends StatelessWidget {
   static Future<bool> showLogout(BuildContext context) {
     return show(
       context,
-      title: 'ඉවත් වන්නද?', // Logout?
-      message: 'ඔබට මෙම ගිණුමෙන් ඉවත් වීමට අවශ්‍යද?',
-      subtitle: 'සුරකින ලද නොමැති දත්ත නැති විය හැක.',
-      confirmLabel: 'ඔව්, ඉවත් වන්න', // Yes, Logout
-      cancelLabel: 'නැත, රඳවා ගන්න', // No, Stay
+      title: tr('ඉවත් වන්නද?', 'Log out?'),
+      message:
+          tr('ඔබට මෙම ගිණුමෙන් ඉවත් වීමට අවශ්‍යද?', 'Do you want to log out?'),
+      subtitle: tr('සුරකින ලද නොමැති දත්ත නැති විය හැක.',
+          'Anything you have not saved will be lost.'),
+      confirmLabel: tr('ඔව්, ඉවත් වන්න', 'Yes, log out'),
+      cancelLabel: tr('නැත, රඳවා ගන්න', 'No, stay'), // No, Stay
       type: DialogType.warning,
       icon: Icons.logout_outlined,
       barrierDismissible: false,
@@ -145,14 +153,16 @@ class ConfirmationDialog extends StatelessWidget {
   /// Show save confirmation
   static Future<bool> showSave(
     BuildContext context, {
-    String title = 'සුරකින්නද?', // Save Changes?
-    String message = 'ඔබ කළ වෙනස්කම් සුරැකීමට අවශ්‍යද?',
+    String? title,
+    String? message,
   }) {
     return show(
       context,
-      title: title,
-      message: message,
-      confirmLabel: 'සුරකින්න', // Save
+      title: title ?? tr('සුරකින්නද?', 'Save?'),
+      message: message ??
+          tr('ඔබ කළ වෙනස්කම් සුරැකීමට අවශ්‍යද?',
+              'Do you want to save your changes?'),
+      confirmLabel: tr('සුරකින්න', 'Save'), // Save
       type: DialogType.confirm,
       icon: Icons.save_outlined,
     );
@@ -165,10 +175,13 @@ class ConfirmationDialog extends StatelessWidget {
   }) {
     return show(
       context,
-      title: 'ගනුදෙනුව අවලංගු කරන්නද?', // Cancel Transaction?
-      message:
+      title: tr('ගනුදෙනුව අවලංගු කරන්නද?',
+          'Cancel this transaction?'), // Cancel Transaction?
+      message: tr(
           '$transactionId ගනුදෙනුව අවලංගු කිරීමට ඔබට විශ්වාසද?\n\nමෙය නැවත සැකසිය නොහැක.',
-      confirmLabel: 'ඔව්, අවලංගු කරන්න', // Cancel Transaction
+          'Cancel transaction $transactionId?\n\nThis cannot be undone.'),
+      confirmLabel:
+          tr('ඔව්, අවලංගු කරන්න', 'Yes, cancel it'), // Cancel Transaction
       type: DialogType.danger,
       isDangerous: true,
       icon: Icons.cancel_outlined,
@@ -491,26 +504,30 @@ class SuccessDialog extends StatelessWidget {
   }) {
     return show(
       context,
-      title: 'ගනුදෙනුව සාර්ථකයි!', // Transaction Complete!
-      message: '$transactionId අංකය සහිත ගනුදෙනුව සාර්ථකව සුරැකිණි.',
-      subtitle: customerName != null ? 'ගනුදෙනුකරු: $customerName' : null,
+      title: tr(
+          'ගනුදෙනුව සාර්ථකයි!', 'Transaction saved!'), // Transaction Complete!
+      message: tr('$transactionId අංකය සහිත ගනුදෙනුව සාර්ථකව සුරැකිණි.',
+          'Transaction $transactionId was saved.'),
+      subtitle: customerName != null
+          ? tr('ගනුදෙනුකරු: $customerName', 'Customer: $customerName')
+          : null,
       icon: Icons.check_circle,
       actions: [
         if (onPrint != null)
           SuccessDialogAction(
-            label: 'මුද්‍රණය කරන්න', // Print
+            label: tr('මුද්‍රණය කරන්න', 'Print'), // Print
             icon: Icons.print_outlined,
             onPressed: onPrint,
           ),
         if (onViewDetails != null)
           SuccessDialogAction(
-            label: 'විස්තර', // Details
+            label: tr('විස්තර', 'Details'), // Details
             icon: Icons.visibility_outlined,
             onPressed: onViewDetails,
           ),
         if (onNewTransaction != null)
           SuccessDialogAction(
-            label: 'අලුත්', // New
+            label: tr('අලුත්', 'New'), // New
             icon: Icons.add,
             onPressed: onNewTransaction,
             isPrimary: true,

@@ -112,8 +112,9 @@ class _BuyCustomerSelectionScreenState
                             return EmptyStateWidget(
                               icon: Icons.person_off_outlined,
                               title: SiStrings.noCustomersFound,
-                              subtitle:
+                              subtitle: tr(
                                   'මිලදී ගැනීමක් ආරම්භ කිරීමට නව ගනුදෙනුකරුවෙකු එක් කරන්න',
+                                  'Add a new customer to start buying'),
                               actionLabel: SiStrings.addNewCustomer,
                               onAction: () =>
                                   context.pushNamed('buyAddCustomer'),

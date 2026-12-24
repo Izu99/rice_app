@@ -52,8 +52,9 @@ class _ExpenseAddEditScreenState extends State<ExpenseAddEditScreen> {
       listener: (context, state) {
         if (state.status == ExpensesStatus.success) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content: Text('වියදම සාර්ථකව ඇතුළත් කරන ලදී'),
+            SnackBar(
+                content:
+                    Text(tr('වියදම සාර්ථකව ඇතුළත් කරන ලදී', 'Expense saved')),
                 backgroundColor: AppColors.success),
           );
           context.pop(true);
@@ -82,10 +83,12 @@ class _ExpenseAddEditScreenState extends State<ExpenseAddEditScreen> {
               children: [
                 _buildModernInput(
                   controller: _titleController,
-                  label: 'වියදමේ විස්තරය (අනිවාර්යයි)',
+                  label: tr('වියදමේ විස්තරය (අනිවාර්යයි)',
+                      'Expense description (required)'),
                   icon: Icons.title,
                   validator: (v) => v == null || v.isEmpty
-                      ? 'කරුණාකර විස්තරයක් ඇතුළත් කරන්න'
+                      ? tr('කරුණාකර විස්තරයක් ඇතුළත් කරන්න',
+                          'Please enter a description')
                       : null,
                 ),
                 const SizedBox(height: 20),
@@ -93,15 +96,18 @@ class _ExpenseAddEditScreenState extends State<ExpenseAddEditScreen> {
                 const SizedBox(height: 20),
                 _buildModernInput(
                   controller: _amountController,
-                  label: 'මුදල (රු.) (අනිවාර්යයි)',
+                  label:
+                      tr('මුදල (රු.) (අනිවාර්යයි)', 'Amount (Rs.) (required)'),
                   icon: Icons.payments,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   validator: (v) {
                     if (v == null || v.isEmpty)
-                      return 'කරුණාකර මුදලක් ඇතුළත් කරන්න';
+                      return tr('කරුණාකර මුදලක් ඇතුළත් කරන්න',
+                          'Please enter an amount');
                     if ((double.tryParse(v) ?? 0) <= 0)
-                      return 'කරුණාකර නිවැරදි මුදලක් ඇතුළත් කරන්න';
+                      return tr('කරුණාකර නිවැරදි මුදලක් ඇතුළත් කරන්න',
+                          'Please enter a correct amount');
                     return null;
                   },
                 ),
@@ -110,7 +116,8 @@ class _ExpenseAddEditScreenState extends State<ExpenseAddEditScreen> {
                 const SizedBox(height: 20),
                 _buildModernInput(
                   controller: _notesController,
-                  label: 'වෙනත් සටහන් (අත්‍යවශ්‍ය නොවේ)',
+                  label: tr('වෙනත් සටහන් (අත්‍යවශ්‍ය නොවේ)',
+                      'Other notes (optional)'),
                   icon: Icons.note_alt,
                   maxLines: 3,
                 ),
@@ -126,7 +133,7 @@ class _ExpenseAddEditScreenState extends State<ExpenseAddEditScreen> {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16)),
                     ),
-                    child: const Text('වියදම සුරකින්න',
+                    child: Text(tr('වියදම සුරකින්න', 'Save expense'),
                         style: TextStyle(
                             fontWeight: FontWeight.bold, letterSpacing: 1.2)),
                   ),
@@ -172,7 +179,7 @@ class _ExpenseAddEditScreenState extends State<ExpenseAddEditScreen> {
       value: _selectedCategory,
       isExpanded: true,
       decoration: InputDecoration(
-        labelText: 'කාණ්ඩය (අනිවාර්යයි)',
+        labelText: tr('කාණ්ඩය (අනිවාර්යයි)', 'Category (required)'),
         prefixIcon: const Icon(Icons.category, color: AppColors.primary),
         filled: true,
         fillColor: Colors.grey.shade50,
@@ -183,7 +190,7 @@ class _ExpenseAddEditScreenState extends State<ExpenseAddEditScreen> {
       items: ExpenseCategory.values.map((cat) {
         return DropdownMenuItem(
           value: cat,
-          child: Text(cat.sinhalaName),
+          child: Text(cat.displayNameLocal),
         );
       }).toList(),
       onChanged: (v) {
@@ -216,7 +223,7 @@ class _ExpenseAddEditScreenState extends State<ExpenseAddEditScreen> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('දිනය',
+                Text(tr('දිනය', 'Date'),
                     style: TextStyle(color: Colors.grey, fontSize: 12)),
                 Text(DateFormat('yyyy-MM-dd').format(_selectedDate),
                     style: const TextStyle(

@@ -2,6 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'en_strings.dart';
 
+/// The text for the chosen language.
+String tr(String si, String en) => SiStrings.isSinhala ? si : en;
+
 /// Strings for the application with dynamic language support
 class SiStrings {
   SiStrings._();
@@ -408,8 +411,7 @@ class SiStrings {
       _get('නම අනුව', EnStrings.sortByNameLabel);
   static String get filtersTitle => _get('පෙරහන්', EnStrings.filtersTitle);
   static String get balanceLabel => _get('ශේෂය', EnStrings.balanceLabel);
-  static String get withBalance =>
-      _get('ශේෂයක් සහිත', EnStrings.withBalance);
+  static String get withBalance => _get('ශේෂයක් සහිත', EnStrings.withBalance);
   static String get receivable => _get('ලැබිය යුතු', EnStrings.receivable);
   static String get payable => _get('ගෙවිය යුතු', EnStrings.payable);
   static String get customerRole =>
@@ -423,9 +425,8 @@ class SiStrings {
   static String get tryAgain => _get('නැවත උත්සාහ කරන්න', EnStrings.tryAgain);
   static String get noResultsFound =>
       _get('ප්‍රතිඵල නැත', EnStrings.noResultsFound);
-  static String get tryDifferentSearch =>
-      _get('සෙවුම් පද වෙනස් කර නැවත උත්සාහ කරන්න',
-          EnStrings.tryDifferentSearch);
+  static String get tryDifferentSearch => _get(
+      'සෙවුම් පද වෙනස් කර නැවත උත්සාහ කරන්න', EnStrings.tryDifferentSearch);
   static String get clearFiltersAction =>
       _get('පෙරහන් ඉවත් කරන්න', EnStrings.clearFiltersAction);
   static String get noCustomersYet =>
@@ -453,46 +454,61 @@ class SiStrings {
   static String get goToSummary => _get('සාරාංශයට යන්න', 'Go to Summary');
 
   // ==================== PRICE MANAGEMENT ====================
-  static String get enterPriceDetails => _get('මිල ඇතුළත් කරන්න', 'Enter price details');
+  static String get enterPriceDetails =>
+      _get('මිල ඇතුළත් කරන්න', 'Enter price details');
   static String get yourDistrict => _get('ඔබගේ දිස්ත්‍රික්කය', 'Your District');
   static String get notSet => _get('සකසා නැත', 'Not Set');
   static String get commodityType => _get('භාණ්ඩ වර්ගය', 'Commodity Type');
   static String get paddyLabel => _get('වී', 'Paddy');
   static String get riceLabel => _get('සහල්', 'Rice');
   static String get selectVariety => _get('ප්‍රභේදය තෝරන්න', 'Select variety');
-  static String get minimumPriceRs => _get('අවම මිල (රු.)', 'Minimum Price (Rs.)');
+  static String get minimumPriceRs =>
+      _get('අවම මිල (රු.)', 'Minimum Price (Rs.)');
   static String get maximumPriceOptionalRs =>
       _get('උපරිම මිල (රු.) — විකල්පයි', 'Maximum Price (Rs.) — Optional');
-  static String get maxPriceHint =>
-      _get('උදා. 118 (තනි මිලක් නම් හිස්ව තබන්න)', 'e.g., 118 (leave blank for single price)');
+  static String get maxPriceHint => _get('උදා. 118 (තනි මිලක් නම් හිස්ව තබන්න)',
+      'e.g., 118 (leave blank for single price)');
   static String get priceRequired => _get('මිල අවශ්‍යයි', 'Price is required');
-  static String get enterValidNumber => _get('වලංගු අංකයක් ඇතුළත් කරන්න', 'Enter a valid number');
-  static String get maxGreaterThanMin =>
-      _get('උපරිම මිල අවම මිලට වඩා වැඩි විය යුතුය', 'Max must be greater than min price');
+  static String get enterValidNumber =>
+      _get('වලංගු අංකයක් ඇතුළත් කරන්න', 'Enter a valid number');
+  static String get maxGreaterThanMin => _get(
+      'උපරිම මිල අවම මිලට වඩා වැඩි විය යුතුය',
+      'Max must be greater than min price');
   static String get qualityGrade => _get('තත්ත්ව ශ්‍රේණිය', 'Quality Grade');
   static String get premium => _get('උසස්', 'Premium');
   static String get standard => _get('සාමාන්‍ය', 'Standard');
   static String get basic => _get('මූලික', 'Basic');
-  static String get notesOptional => _get('සටහන් (විකල්පයි)', 'Notes (Optional)');
-  static String get notesHint =>
-      _get('මෙම මිල පිළිබඳ අමතර විස්තර', 'Any additional details about this price');
-  static String get validMinPriceRequired =>
-      _get('කරුණාකර වලංගු අවම මිලක් ඇතුළත් කරන්න', 'Please enter a valid minimum price');
-  static String get failedToAddPrice => _get('මිල එකතු කිරීම අසාර්ථකයි', 'Failed to add price');
-  static String get failedToLoadPrices => _get('මිල පූරණය අසාර්ථකයි', 'Failed to load prices');
-  static String get addingPrice => _get('මිල එකතු කරමින්...', 'Adding price...');
+  static String get notesOptional =>
+      _get('සටහන් (විකල්පයි)', 'Notes (Optional)');
+  static String get notesHint => _get(
+      'මෙම මිල පිළිබඳ අමතර විස්තර', 'Any additional details about this price');
+  static String get validMinPriceRequired => _get(
+      'කරුණාකර වලංගු අවම මිලක් ඇතුළත් කරන්න',
+      'Please enter a valid minimum price');
+  static String get failedToAddPrice =>
+      _get('මිල එකතු කිරීම අසාර්ථකයි', 'Failed to add price');
+  static String get failedToLoadPrices =>
+      _get('මිල පූරණය අසාර්ථකයි', 'Failed to load prices');
+  static String get addingPrice =>
+      _get('මිල එකතු කරමින්...', 'Adding price...');
   static String get marketPrices => _get('වෙළඳපොළ මිල', 'Market Prices');
-  static String get districtOverview => _get('දිස්ත්‍රික් දළ විශ්ලේෂණය', 'District Overview');
-  static String get selectDistrictToView =>
-      _get('විස්තරාත්මක මිල බැලීමට දිස්ත්‍රික්කයක් තෝරන්න', 'Select a district to view detailed prices');
-  static String get searchDistrictHint => _get('දිස්ත්‍රික්කය සොයන්න...', 'Search district...');
-  static String get noDistrictsFound => _get('දිස්ත්‍රික්ක හමු නොවීය', 'No districts found');
+  static String get districtOverview =>
+      _get('දිස්ත්‍රික් දළ විශ්ලේෂණය', 'District Overview');
+  static String get selectDistrictToView => _get(
+      'විස්තරාත්මක මිල බැලීමට දිස්ත්‍රික්කයක් තෝරන්න',
+      'Select a district to view detailed prices');
+  static String get searchDistrictHint =>
+      _get('දිස්ත්‍රික්කය සොයන්න...', 'Search district...');
+  static String get noDistrictsFound =>
+      _get('දිස්ත්‍රික්ක හමු නොවීය', 'No districts found');
   static String get noMarketPricesYet => _get(
       'දැනට වෙළඳපොළ මිල නොමැත. පසුව නැවත පරීක්ෂා කරන්න.',
       'There are no market prices available at the moment. Please check back later.');
-  static String get noPricesListed => _get('මිල ලැයිස්තු කර නොමැත', 'No prices listed');
+  static String get noPricesListed =>
+      _get('මිල ලැයිස්තු කර නොමැත', 'No prices listed');
   static String get totalVarieties => _get('මුළු ප්‍රභේද', 'Total Varieties');
-  static String get removePriceTitle => _get('මිල ඉවත් කරන්නද?', 'Remove Price?');
+  static String get removePriceTitle =>
+      _get('මිල ඉවත් කරන්නද?', 'Remove Price?');
   static String get removePriceContent => _get(
       'මෙය ඔබගේ මිල ලැයිස්තුව ඉවත් කරයි. අනෙක් පරිශීලකයින්ට එය තවදුරටත් නොපෙනේ. ඕනෑම වේලාවක යාවත්කාලීන මිලක් නැවත එකතු කළ හැක.',
       'This will remove your price listing. Other users will no longer see it. You can add a new updated price anytime.');
@@ -501,26 +517,32 @@ class SiStrings {
   static String priceAddedMessage(String formattedPrice) =>
       _get('මිල එකතු කරන ලදී: $formattedPrice', 'Price added: $formattedPrice');
   static String displayingPricesIn(int count, String district) => _get(
-      '$district හි මිල ලැයිස්තු $count ක් පෙන්වමින්', 'Displaying $count price listings in $district');
+      '$district හි මිල ලැයිස්තු $count ක් පෙන්වමින්',
+      'Displaying $count price listings in $district');
   static String noPricesInDistrictYet(String district) => _get(
       '$district සඳහා කිසිදු සමාගමක් මිල එකතු කර නොමැත. යාවත්කාලීන සඳහා පසුව නැවත පරීක්ෂා කරන්න.',
       'No companies have added prices for $district yet. Check back soon for updates.');
   static String noDistrictsMatching(String query) => _get(
       '"$query" ට ගැලපෙන දිස්ත්‍රික්කයක් හමු නොවීය. වෙනත් නමක් උත්සාහ කරන්න.',
       'We couldn\'t find any districts matching "$query". Try a different name.');
-  static String listingsCount(int count) => _get('ලැයිස්තු $count', '$count Listings');
-  static String updatedTimeAgo(String timeAgo) => _get('$timeAgo පෙර යාවත්කාලීන විය', 'Updated $timeAgo');
+  static String listingsCount(int count) =>
+      _get('ලැයිස්තු $count', '$count Listings');
+  static String updatedTimeAgo(String timeAgo) =>
+      _get('$timeAgo පෙර යාවත්කාලීන විය', 'Updated $timeAgo');
   static String get justNowLower => _get('දැන් පමණි', 'just now');
   static String minutesAgo(int m) => _get('මිනිත්තු $m කට පෙර', '${m}m ago');
   static String hoursAgo(int h) => _get('පැය $h කට පෙර', '${h}h ago');
   static String shortDaysAgo(int d) => _get('දින $d කට පෙර', '${d}d ago');
-  static String pricesInDistrictTitle(String district) => _get('$district හි මිල', 'Prices in $district');
-  static String pricesAvailableCount(int count) =>
-      _get('මිල $count ක් තිබේ', '$count price${count == 1 ? '' : 's'} available');
-  static String noPricesFoundIn(String district) => _get('$district හි මිල හමු නොවීය', 'No prices found in $district');
+  static String pricesInDistrictTitle(String district) =>
+      _get('$district හි මිල', 'Prices in $district');
+  static String pricesAvailableCount(int count) => _get(
+      'මිල $count ක් තිබේ', '$count price${count == 1 ? '' : 's'} available');
+  static String noPricesFoundIn(String district) =>
+      _get('$district හි මිල හමු නොවීය', 'No prices found in $district');
 
   // ==================== STORE ====================
-  static String get liveMarketplace => _get('සජීවී වෙළඳපොළ', 'Live Marketplace');
+  static String get liveMarketplace =>
+      _get('සජීවී වෙළඳපොළ', 'Live Marketplace');
   static String get listingsWord => _get('ලැයිස්තු', 'Listings');
   static String get companiesWord => _get('සමාගම්', 'Companies');
   static String get districtsWord => _get('දිස්ත්‍රික්ක', 'Districts');
@@ -532,54 +554,82 @@ class SiStrings {
   static String get addListing => _get('ලැයිස්තුවක් එකතු කරන්න', 'Add Listing');
   static String get editListing => _get('ලැයිස්තුව සංස්කරණය', 'Edit Listing');
   static String get addNewListing => _get('නව ලැයිස්තුවක්', 'Add New Listing');
-  static String get updateListing => _get('ලැයිස්තුව යාවත්කාලීන කරන්න', 'Update Listing');
+  static String get updateListing =>
+      _get('ලැයිස්තුව යාවත්කාලීන කරන්න', 'Update Listing');
   static String get postListing => _get('ලැයිස්තුව පළ කරන්න', 'Post Listing');
-  static String get listingUpdated => _get('ලැයිස්තුව යාවත්කාලීන විය!', 'Listing updated!');
-  static String get listingAddedSuccess => _get('ලැයිස්තුව සාර්ථකව එකතු විය!', 'Listing added successfully!');
-  static String get failedToUpdate => _get('යාවත්කාලීන කිරීම අසාර්ථකයි', 'Failed to update');
-  static String get failedToAddListing => _get('ලැයිස්තුව එකතු කිරීම අසාර්ථකයි', 'Failed to add listing');
-  static String get removeListingTitle => _get('ලැයිස්තුව ඉවත් කරන්නද?', 'Remove Listing?');
+  static String get listingUpdated =>
+      _get('ලැයිස්තුව යාවත්කාලීන විය!', 'Listing updated!');
+  static String get listingAddedSuccess =>
+      _get('ලැයිස්තුව සාර්ථකව එකතු විය!', 'Listing added successfully!');
+  static String get failedToUpdate =>
+      _get('යාවත්කාලීන කිරීම අසාර්ථකයි', 'Failed to update');
+  static String get failedToAddListing =>
+      _get('ලැයිස්තුව එකතු කිරීම අසාර්ථකයි', 'Failed to add listing');
+  static String get removeListingTitle =>
+      _get('ලැයිස්තුව ඉවත් කරන්නද?', 'Remove Listing?');
   static String get removeListingContent => _get(
       'මෙම ලැයිස්තුව ඉවත් කරනු ලැබේ. අනෙක් සමාගම්වලට එය තවදුරටත් නොපෙනේ. ඕනෑම වේලාවක නැවත එකතු කළ හැක.',
       'This listing will be removed. Other companies will no longer see it. You can add a new one anytime.');
   static String get myListing => _get('මගේ ලැයිස්තුව', 'My Listing');
-  static String get noListingsFound => _get('ලැයිස්තු හමු නොවීය', 'No listings found');
-  static String get beFirstToList => _get('පළමුව ලැයිස්තු කරන්න!', 'Be the first to add a listing!');
-  static String get searchListingHint =>
-      _get('ප්‍රභේදය, සමාගම, දිස්ත්‍රික්කය සොයන්න...', 'Search variety, company, district...');
-  static String get selectCategory => _get('කරුණාකර කාණ්ඩයක් තෝරන්න', 'Please select a category');
-  static String get selectDistrictErr => _get('කරුණාකර දිස්ත්‍රික්කයක් තෝරන්න', 'Please select a district');
-  static String get selectDistrict => _get('දිස්ත්‍රික්කය තෝරන්න', 'Select district');
+  static String get noListingsFound =>
+      _get('ලැයිස්තු හමු නොවීය', 'No listings found');
+  static String get beFirstToList =>
+      _get('පළමුව ලැයිස්තු කරන්න!', 'Be the first to add a listing!');
+  static String get searchListingHint => _get(
+      'ප්‍රභේදය, සමාගම, දිස්ත්‍රික්කය සොයන්න...',
+      'Search variety, company, district...');
+  static String get selectCategory =>
+      _get('කරුණාකර කාණ්ඩයක් තෝරන්න', 'Please select a category');
+  static String get selectDistrictErr =>
+      _get('කරුණාකර දිස්ත්‍රික්කයක් තෝරන්න', 'Please select a district');
+  static String get selectDistrict =>
+      _get('දිස්ත්‍රික්කය තෝරන්න', 'Select district');
   static String get category => _get('කාණ්ඩය', 'Category');
   static String get quantityKg => _get('ප්‍රමාණය (kg)', 'Quantity (kg)');
   static String get pricePerKgRs => _get('මිල / kg (රු.)', 'Price / kg (Rs.)');
   static String get districtLabel => _get('දිස්ත්‍රික්කය', 'District');
   static String get contactPhone => _get('දුරකථනය', 'Contact Phone');
-  static String get descriptionOptional => _get('විස්තරය (විකල්පයි)', 'Description (Optional)');
+  static String get descriptionOptional =>
+      _get('විස්තරය (විකල්පයි)', 'Description (Optional)');
   static String get required => _get('අවශ්‍යයි', 'Required');
-  static String get enterValidPhone => _get('වලංගු දුරකථන අංකයක් ඇතුළත් කරන්න', 'Enter valid phone number');
+  static String get enterValidPhone =>
+      _get('වලංගු දුරකථන අංකයක් ඇතුළත් කරන්න', 'Enter valid phone number');
   static String get cannotChange => _get('(වෙනස් කළ නොහැක)', '(cannot change)');
   static String get pricePerKg => _get('kg එකකට මිල', 'Price per kg');
-  static String get availableQuantity => _get('තිබෙන ප්‍රමාණය', 'Available quantity');
+  static String get availableQuantity =>
+      _get('තිබෙන ප්‍රමාණය', 'Available quantity');
   static String get totalValue => _get('මුළු අගය', 'Total value');
   static String get description => _get('විස්තරය', 'Description');
   static String get contact => _get('සම්බන්ධතාව', 'Contact');
   static String get copy => _get('පිටපත් කරන්න', 'Copy');
-  static String get phoneCopied => _get('දුරකථන අංකය පිටපත් විය!', 'Phone number copied!');
+  static String get phoneCopied =>
+      _get('දුරකථන අංකය පිටපත් විය!', 'Phone number copied!');
   static String get today => _get('අද', 'Today');
   static String get yesterday => _get('ඊයේ', 'Yesterday');
-  static String get riceBranFlour => _get('හාල් කුළු / පිටි', 'Rice Bran / Flour');
+  static String get riceBranFlour =>
+      _get('හාල් කුළු / පිටි', 'Rice Bran / Flour');
   static String get otherCategory => _get('වෙනත්', 'Other');
 
   static String daysAgo(int days) => _get('දින $days කට පෙර', '$days days ago');
   static String postedDaysAgo(int days) => _get(
-      days == 0 ? 'අද පළ කරන ලදී' : days == 1 ? 'ඊයේ පළ කරන ලදී' : 'දින $days කට පෙර පළ කරන ලදී',
-      days == 0 ? 'Posted today' : days == 1 ? 'Posted yesterday' : 'Posted $days days ago');
+      days == 0
+          ? 'අද පළ කරන ලදී'
+          : days == 1
+              ? 'ඊයේ පළ කරන ලදී'
+              : 'දින $days කට පෙර පළ කරන ලදී',
+      days == 0
+          ? 'Posted today'
+          : days == 1
+              ? 'Posted yesterday'
+              : 'Posted $days days ago');
 
   // ==================== LEGAL ====================
   static String get aboutTitle => _get('පිළිබඳව', 'About');
-  static String get aboutBody => _get('''ricemill යනු වී මෝල් සඳහා වූ කළමනාකරණ යෙදුමකි. වී මිලදී ගැනීම, කෙටීම, සහල් විකිණීම, තොග, ගෙවීම්, වියදම් සහ වාර්තා එකම තැනක පවත්වාගෙන යා හැක.''', '''ricemill is a management app for rice mills. It keeps paddy purchases, milling, rice sales, stock, payments, expenses and reports in one place.''');
-  static String get privacyTitle => _get('පෞද්ගලිකත්ව ප්‍රතිපත්තිය', 'Privacy Policy');
+  static String get aboutBody => _get(
+      '''ricemill යනු වී මෝල් සඳහා වූ කළමනාකරණ යෙදුමකි. වී මිලදී ගැනීම, කෙටීම, සහල් විකිණීම, තොග, ගෙවීම්, වියදම් සහ වාර්තා එකම තැනක පවත්වාගෙන යා හැක.''',
+      '''ricemill is a management app for rice mills. It keeps paddy purchases, milling, rice sales, stock, payments, expenses and reports in one place.''');
+  static String get privacyTitle =>
+      _get('පෞද්ගලිකත්ව ප්‍රතිපත්තිය', 'Privacy Policy');
   static String get privacyBody => _get('''අප රැස් කරන දත්ත
 • ඔබේ නම, දුරකථන අංකය, විද්‍යුත් තැපෑල සහ සමාගමේ විස්තර.
 • ඔබ ඇතුළත් කරන ව්‍යාපාරික වාර්තා: ගනුදෙනුකරුවන්, ගනුදෙනු, තොග, ගෙවීම් සහ වියදම්.
@@ -593,7 +643,8 @@ class SiStrings {
 ආරක්ෂාව
 • දත්ත සංකේතනය කළ සම්බන්ධතාවක් (HTTPS) හරහා යවනු ලබන අතර අපගේ සේවාදායකයේ සහ දත්ත සමුදා සැපයුම්කරු ළඟ ගබඩා වේ. මුරපද කියවිය හැකි ආකාරයෙන් ගබඩා නොකෙරේ.
 
-ඔබට ඔබේ දත්ත නිවැරදි කිරීමට හෝ මකා දැමීමට ricemill සහාය කණ්ඩායමෙන් ඉල්ලිය හැක.''', '''What we collect
+ඔබට ඔබේ දත්ත නිවැරදි කිරීමට හෝ මකා දැමීමට ricemill සහාය කණ්ඩායමෙන් ඉල්ලිය හැක.''',
+      '''What we collect
 • Your name, phone number, email and company details.
 • The business records you enter: customers, transactions, stock, payments and expenses.
 • If you sign in with Google, your Google name and email.
@@ -607,23 +658,28 @@ Security
 • Data is sent over an encrypted connection (HTTPS) and stored on our server and with our database provider. Passwords are never stored in readable form.
 
 You can ask the ricemill support team to correct or delete your data.''');
-  static String get termsTitle => _get('නියම සහ කොන්දේසි', 'Terms & Conditions');
-  static String get termsBody => _get('''• ඔබේ ගිණුම සහ මුරපදය ආරක්ෂා කර ගැනීම ඔබේ වගකීමකි.
+  static String get termsTitle =>
+      _get('නියම සහ කොන්දේසි', 'Terms & Conditions');
+  static String get termsBody => _get(
+      '''• ඔබේ ගිණුම සහ මුරපදය ආරක්ෂා කර ගැනීම ඔබේ වගකීමකි.
 • ඔබ ඇතුළත් කරන බර, මිල සහ ගෙවීම් නිවැරදි බව ඔබ තහවුරු කරගත යුතුය.
 • වාර්තා ව්‍යාපාරික තීරණවලට සහාය පිණිස වන අතර, ගිණුම්කරුවෙකුගේ උපදෙස් වෙනුවට භාවිත නොකළ යුතුය.
 • වෙළඳපොළේ දැන්වීම් සඳහා ඒවා පළ කරන සමාගම වගකිව යුතුය.
-• නීති විරෝධී හෝ අනිසි භාවිතයේදී ගිණුම අත්හිටුවිය හැක.''', '''• You are responsible for keeping your account and password safe.
+• නීති විරෝධී හෝ අනිසි භාවිතයේදී ගිණුම අත්හිටුවිය හැක.''',
+      '''• You are responsible for keeping your account and password safe.
 • You must make sure that the weights, prices and payments you enter are correct.
 • Reports help with business decisions but do not replace an accountant's advice.
 • Each company is responsible for what it publishes in the marketplace.
 • Accounts used unlawfully or abusively may be suspended.''');
-  static String get dataDeletionTitle => _get('දත්ත මකා දැමීම', 'Data Deletion');
+  static String get dataDeletionTitle =>
+      _get('දත්ත මකා දැමීම', 'Data Deletion');
   static String get dataDeletionBody => _get('''ඔබේ ගිණුම සහ දත්ත මකා දැමීමට:
 1. ඔබේ සමාගමේ හිමිකරු ricemill සහාය කණ්ඩායම අමතන්න.
 2. සමාගමේ නම සහ ලියාපදිංචි දුරකථන අංකය ලබා දෙන්න.
 3. හිමිකරු බව තහවුරු කළ පසු ගිණුම සහ දත්ත මකා දමනු ලැබේ.
 
-නීතියෙන් තබා ගත යුතු වාර්තා අවශ්‍ය කාලය තුළ තබා ගත හැක. මකා දැමූ දත්ත නැවත ලබා ගත නොහැක.''', '''To have your account and data deleted:
+නීතියෙන් තබා ගත යුතු වාර්තා අවශ්‍ය කාලය තුළ තබා ගත හැක. මකා දැමූ දත්ත නැවත ලබා ගත නොහැක.''',
+      '''To have your account and data deleted:
 1. The owner of your company contacts the ricemill support team.
 2. Give the company name and the registered phone number.
 3. After we confirm the owner, the account and its data are deleted.
@@ -655,22 +711,24 @@ Records that the law requires may be kept for as long as needed. Deleted data ca
       'ඔබගේ පිවිසුම අවසන් වී ඇත. නැවත ඇතුළු වන්න.', EnStrings.sessionExpired);
 
   static String get googleCancelled => _get(
-      'Google පිවිසුම අවලංගු විය, නැතහොත් මෙම යෙදුමට තවම සකසා නැත. දුරකථන අංකය සහ මුරපදය භාවිත කරන්න.', EnStrings.googleCancelled);
+      'Google පිවිසුම අවලංගු විය, නැතහොත් මෙම යෙදුමට තවම සකසා නැත. දුරකථන අංකය සහ මුරපදය භාවිත කරන්න.',
+      EnStrings.googleCancelled);
 
   static String get googleNotAvailable => _get(
-      'Google පිවිසුම දැන් භාවිත කළ නොහැක. දුරකථන අංකය සහ මුරපදය භාවිත කරන්න.', EnStrings.googleNotAvailable);
+      'Google පිවිසුම දැන් භාවිත කළ නොහැක. දුරකථන අංකය සහ මුරපදය භාවිත කරන්න.',
+      EnStrings.googleNotAvailable);
 
   static String get forgotPasswordHelp => _get(
-      'කරුණාකර ricemill සහාය කණ්ඩායම අමතන්න. ඔවුන් ඔබට නව මුරපදයක් සකසා දෙනු ඇත.', EnStrings.forgotPasswordHelp);
+      'කරුණාකර ricemill සහාය කණ්ඩායම අමතන්න. ඔවුන් ඔබට නව මුරපදයක් සකසා දෙනු ඇත.',
+      EnStrings.forgotPasswordHelp);
 
-  static String get passwordRequired => _get(
-      'මුරපදය අවශ්‍යයි', EnStrings.passwordRequired);
+  static String get passwordRequired =>
+      _get('මුරපදය අවශ්‍යයි', EnStrings.passwordRequired);
 
-  static String get passwordTooShort => _get(
-      'මුරපදය අවම වශයෙන් අක්ෂර 8ක් විය යුතුය', EnStrings.passwordTooShort);
+  static String get passwordTooShort =>
+      _get('මුරපදය අවම වශයෙන් අක්ෂර 8ක් විය යුතුය', EnStrings.passwordTooShort);
 
-  static String get ok => _get(
-      'හරි', EnStrings.ok);
+  static String get ok => _get('හරි', EnStrings.ok);
 
   static String get stockUpdated =>
       _get('සුරැකුණි. තොගය යාවත්කාලීන විය.', EnStrings.stockUpdated);
@@ -692,8 +750,7 @@ Records that the law requires may be kept for as long as needed. Deleted data ca
   static String get givenWhenSaved =>
       _get('සුරැකූ විට ලැබේ', EnStrings.givenWhenSaved);
 
-  static String get weighedRice =>
-      _get('ලැබුණු සහල්', EnStrings.weighedRice);
+  static String get weighedRice => _get('ලැබුණු සහල්', EnStrings.weighedRice);
 
   static String get weighedBrokenRice =>
       _get('කැඩුණු සහල්', EnStrings.weighedBrokenRice);
@@ -701,8 +758,7 @@ Records that the law requires may be kept for as long as needed. Deleted data ca
   static String get outputTooMuch =>
       _get('දැමූ වී බරට වඩා වැඩියි', EnStrings.outputTooMuch);
 
-  static String get payingNow =>
-      _get('දැන් ගෙවන මුදල', EnStrings.payingNow);
+  static String get payingNow => _get('දැන් ගෙවන මුදල', EnStrings.payingNow);
 
   static String get receivingNow =>
       _get('දැන් ලැබෙන මුදල', EnStrings.receivingNow);
@@ -711,7 +767,8 @@ Records that the law requires may be kept for as long as needed. Deleted data ca
       ? 'රු. 0 ට වැඩි, රු. ${max.toStringAsFixed(2)} ට නොවැඩි මුදලක් දෙන්න'
       : 'Enter an amount up to Rs. ${max.toStringAsFixed(2)}';
 
-  static String get fullReport => _get('සම්පූර්ණ වාර්තාව', EnStrings.fullReport);
+  static String get fullReport =>
+      _get('සම්පූර්ණ වාර්තාව', EnStrings.fullReport);
 
   static String lowStockItems(int count) =>
       isSinhala ? 'තොග අඩු ද්‍රව්‍ය $count' : '$count items are low on stock';

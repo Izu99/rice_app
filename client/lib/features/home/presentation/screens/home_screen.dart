@@ -1245,8 +1245,8 @@ class _MarketplaceBannerState extends State<_MarketplaceBanner>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'සහල් වෙළෙඳපොළ',
+                  Text(
+                    tr('සහල් වෙළෙඳපොළ', 'Rice marketplace'),
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 15,

@@ -59,6 +59,7 @@ import '../features/price_management/presentation/screens/prices_in_district_scr
 
 // Features - Super Admin
 import '../features/super_admin/presentation/screens/admin_dashboard_screen.dart';
+import '../features/staff/presentation/screens/staff_screen.dart';
 import '../features/super_admin/presentation/screens/companies_screen.dart';
 import '../features/super_admin/presentation/screens/add_company_screen.dart';
 import '../features/super_admin/presentation/screens/admin_price_list_screen.dart';
@@ -312,6 +313,12 @@ class AppRouter {
             ],
           ),
         ],
+      ),
+
+      GoRoute(
+        path: RouteNames.staff,
+        name: 'staff',
+        builder: (context, state) => const StaffScreen(),
       ),
 
       // ==================== Admin Routes ====================

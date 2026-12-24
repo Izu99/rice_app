@@ -99,5 +99,5 @@ const createCompanyWithOwner = async (body, { status, createdBy }) => {
 }
 
 module.exports = {
-  EMAIL, publicEmail, readEmail, readPassword, userView, createCompanyWithOwner
+  EMAIL, publicEmail, placeholderEmail, readEmail, readPassword, userView, createCompanyWithOwner
 }

@@ -68,7 +68,7 @@ class _MillingScreenState extends State<MillingScreen>
             context.read<MillingCubit>().resetMilling();
             _clearControllers();
           },
-          tooltip: 'නැවත මුල සිට',
+          tooltip: tr('නැවත මුල සිට', 'Start again'),
         ),
       ],
       body: BlocConsumer<MillingCubit, MillingState>(
@@ -77,8 +77,9 @@ class _MillingScreenState extends State<MillingScreen>
           if (state.status == MillingStatus.success) {
             _clearControllers();
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('වී කෙටීම සාර්ථකව අවසන් කරන ලදී!'),
+              SnackBar(
+                content: Text(
+                    tr('වී කෙටීම සාර්ථකව අවසන් කරන ලදී!', 'Milling finished!')),
                 backgroundColor: AppColors.success,
               ),
             );
@@ -98,7 +99,7 @@ class _MillingScreenState extends State<MillingScreen>
         builder: (context, state) {
           return LoadingOverlay(
             isLoading: state.status == MillingStatus.processing,
-            message: 'සැකසෙමින් පවතී...',
+            message: tr('සැකසෙමින් පවතී...', 'Working...'),
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(AppDimensions.paddingM),
               child: Column(
@@ -109,22 +110,23 @@ class _MillingScreenState extends State<MillingScreen>
                   const SizedBox(height: AppDimensions.paddingM),
 
                   // Select Paddy Section
-                  _buildSectionTitle('1. වී වර්ගය තෝරන්න'), // Select Paddy
+                  _buildSectionTitle(tr('1. වී වර්ගය තෝරන්න',
+                      '1. Choose the paddy')), // Select Paddy
                   const SizedBox(height: AppDimensions.paddingS),
                   _buildPaddySelector(state),
                   const SizedBox(height: AppDimensions.paddingL),
 
                   // Input Section
                   if (state.selectedPaddy != null) ...[
-                    _buildSectionTitle(
-                        '2. ප්‍රමාණය ඇතුළත් කරන්න'), // Input Quantity
+                    _buildSectionTitle(tr('2. ප්‍රමාණය ඇතුළත් කරන්න',
+                        '2. Enter the quantity')), // Input Quantity
                     const SizedBox(height: AppDimensions.paddingS),
                     _buildInputSection(state),
                     const SizedBox(height: AppDimensions.paddingL),
 
                     // Milling Calculator
-                    _buildSectionTitle(
-                        '3. ප්‍රතිදානය (සහල්)'), // Milling Output
+                    _buildSectionTitle(tr('3. ප්‍රතිදානය (සහල්)',
+                        '3. Output (rice)')), // Milling Output
                     const SizedBox(height: AppDimensions.paddingS),
                     MillingCalculator(
                       inputPaddyKg: state.inputPaddyKg,
@@ -173,8 +175,8 @@ class _MillingScreenState extends State<MillingScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'කාණ්ඩ අංකය', // Batch Number
+                Text(
+                  tr('කාණ්ඩ අංකය', 'Batch number'), // Batch Number
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 12,
@@ -193,8 +195,8 @@ class _MillingScreenState extends State<MillingScreen>
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Text(
-                'දිනය', // Date
+              Text(
+                tr('දිනය', 'Date'), // Date
                 style: TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 12,
@@ -241,13 +243,14 @@ class _MillingScreenState extends State<MillingScreen>
             const Icon(Icons.warning_amber_rounded,
                 size: 48, color: AppColors.warning),
             const SizedBox(height: AppDimensions.paddingM),
-            const Text(
-              'කෙටීම සඳහා වී තොග නොමැත', // No paddy available for milling
+            Text(
+              tr('කෙටීම සඳහා වී තොග නොමැත',
+                  'No paddy in stock to mill'), // No paddy available for milling
               style: AppTextStyles.bodyMedium,
             ),
             const SizedBox(height: AppDimensions.paddingM),
             CustomButton(
-              label: 'වී මිලදී ගන්න', // Buy Paddy
+              label: tr('වී මිලදී ගන්න', 'Buy paddy'), // Buy Paddy
               onPressed: () => context.go('/buy'),
               variant: ButtonVariant.outline,
             ),
@@ -314,7 +317,8 @@ class _MillingScreenState extends State<MillingScreen>
                     ),
                   ),
                   Text(
-                    'තොගය: ${paddy.totalWeightKg.toStringAsFixed(1)} kg (මලු ${paddy.totalBags})',
+                    tr('තොගය: ${paddy.totalWeightKg.toStringAsFixed(1)} kg (මලු ${paddy.totalBags})',
+                        'Stock: ${paddy.totalWeightKg.toStringAsFixed(1)} kg (${paddy.totalBags} bags)'),
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -362,7 +366,8 @@ class _MillingScreenState extends State<MillingScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'තෝරාගත්: ${state.selectedPaddy!.name} - තොගය: ${state.selectedPaddy!.totalWeightKg.toStringAsFixed(1)} kg',
+                    tr('තෝරාගත්: ${state.selectedPaddy!.name} - තොගය: ${state.selectedPaddy!.totalWeightKg.toStringAsFixed(1)} kg',
+                        'Chosen: ${state.selectedPaddy!.name} - stock: ${state.selectedPaddy!.totalWeightKg.toStringAsFixed(1)} kg'),
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.paddyColor,
                     ),
@@ -382,7 +387,7 @@ class _MillingScreenState extends State<MillingScreen>
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
-                    labelText: 'බර (kg)', // Weight (kg)
+                    labelText: tr('බර (kg)', 'Weight (kg)'), // Weight (kg)
                     border: OutlineInputBorder(
                       borderRadius:
                           BorderRadius.circular(AppDimensions.radiusM),
@@ -406,7 +411,7 @@ class _MillingScreenState extends State<MillingScreen>
                   controller: _inputBagsController,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: 'මලු ගණන', // Bags
+                    labelText: tr('මලු ගණන', 'Number of bags'), // Bags
                     border: OutlineInputBorder(
                       borderRadius:
                           BorderRadius.circular(AppDimensions.radiusM),
@@ -507,7 +512,7 @@ class _MillingScreenState extends State<MillingScreen>
             const Icon(Icons.settings_suggest, color: Colors.white),
             const SizedBox(width: 8),
             Text(
-              'වී කෙටීම ආරම්භ කරන්න', // Process Milling
+              tr('වී කෙටීම ආරම්භ කරන්න', 'Start milling'), // Process Milling
               style: AppTextStyles.titleMedium.copyWith(
                 color: Colors.white,
                 fontWeight: FontWeight.bold,
@@ -526,10 +531,13 @@ class _MillingScreenState extends State<MillingScreen>
     showDialog(
       context: context,
       builder: (dialogContext) => MillingConfirmationDialog(
-        title: 'වී කෙටීම තහවුරු කරන්න', // Confirm Milling
-        message: 'මෙම කාණ්ඩය කෙටීම ආරම්භ කිරීමට අවශ්‍යද? '
-            'මෙමඟින් තොගයෙන් වී අඩු වී සහල් එක් වනු ඇත.',
-        confirmLabel: 'තහවුරු කරන්න',
+        title:
+            tr('වී කෙටීම තහවුරු කරන්න', 'Confirm milling'), // Confirm Milling
+        message: tr('මෙම කාණ්ඩය කෙටීම ආරම්භ කිරීමට අවශ්‍යද? ',
+                'Do you want to start milling this batch? ') +
+            tr('මෙමඟින් තොගයෙන් වී අඩු වී සහල් එක් වනු ඇත.',
+                'Paddy leaves the stock and rice is added.'),
+        confirmLabel: tr('තහවුරු කරන්න', 'Confirm'),
         onConfirm: () {
           Navigator.pop(dialogContext); // Pop the custom dialog
           // Defer the cubit call to the next frame to avoid Navigator locked issues

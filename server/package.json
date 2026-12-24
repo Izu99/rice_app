@@ -45,7 +45,7 @@
     "google-auth-library": "^10.6.1",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^7.6.0"
+    "mongoose": "^9.13.6"
   },
   "devDependencies": {
     "eslint": "^8.53.0",

@@ -1,5 +1,6 @@
 // lib/features/buy/presentation/widgets/customer_selector.dart
 
+import '../../../../core/constants/si_strings.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -60,13 +61,13 @@ class CustomerSelector extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              title ?? 'ගනුදෙනුකරු (Customer)',
+              title ?? tr('ගනුදෙනුකරු (Customer)', 'Customer'),
               style: AppTextStyles.titleMedium.copyWith(
                 fontWeight: FontWeight.bold,
               ),
             ),
             Text(
-              subtitle ?? 'පාරිභෝගිකයා තෝරන්න',
+              subtitle ?? tr('පාරිභෝගිකයා තෝරන්න', 'Choose a customer'),
               style: AppTextStyles.bodySmall.copyWith(
                 color: AppColors.textSecondary,
               ),
@@ -77,7 +78,7 @@ class CustomerSelector extends StatelessWidget {
           TextButton.icon(
             onPressed: isEnabled ? onAddNewCustomer : null,
             icon: const Icon(Icons.person_add, size: 18),
-            label: const Text('අලුත්'),
+            label: Text(tr('අලුත්', 'New')),
             style: TextButton.styleFrom(
               foregroundColor: AppColors.primary,
             ),
@@ -124,13 +125,14 @@ class CustomerSelector extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'ගනුදෙනුකරු තෝරන්න',
+                    tr('ගනුදෙනුකරු තෝරන්න', 'Choose a customer'),
                     style: AppTextStyles.titleSmall.copyWith(
                       color: AppColors.textPrimary,
                     ),
                   ),
                   Text(
-                    'ගනුදෙනුකරු සෙවීමට හෝ තේරීමට ස්පර්ශ කරන්න',
+                    tr('ගනුදෙනුකරු සෙවීමට හෝ තේරීමට ස්පර්ශ කරන්න',
+                        'Tap to search or choose a customer'),
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.textSecondary,
                     ),
@@ -248,7 +250,7 @@ class CustomerSelector extends StatelessWidget {
                   color: AppColors.white,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
-                  tooltip: 'ගනුදෙනුකරු වෙනස් කරන්න',
+                  tooltip: tr('ගනුදෙනුකරු වෙනස් කරන්න', 'Change customer'),
                 ),
             ],
           ),
@@ -266,7 +268,9 @@ class CustomerSelector extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    customer.customerOwesUs ? 'ලැබිය යුතු:' : 'ගෙවිය යුතු:',
+                    customer.customerOwesUs
+                        ? tr('ලැබිය යුතු:', 'To receive:')
+                        : tr('ගෙවිය යුතු:', 'To pay:'),
                     style: AppTextStyles.bodyMedium.copyWith(
                       color: AppColors.white.withOpacity(0.8),
                     ),

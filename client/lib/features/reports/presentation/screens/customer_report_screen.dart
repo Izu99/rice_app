@@ -50,7 +50,9 @@ class _CustomerReportScreenState extends State<CustomerReportScreen> {
           Icon(Icons.people_outline, size: 64, color: AppColors.grey400),
           const SizedBox(height: 16),
           Text(
-            state.errorMessage ?? 'පාරිභෝගික දත්ත පූරණය වෙමින් පවතී...',
+            state.errorMessage ??
+                tr('පාරිභෝගික දත්ත පූරණය වෙමින් පවතී...',
+                    'Loading customer data...'),
             textAlign: TextAlign.center,
             style: AppTextStyles.bodyLarge
                 .copyWith(color: AppColors.textSecondary),
@@ -76,7 +78,8 @@ class _CustomerReportScreenState extends State<CustomerReportScreen> {
           _buildSummaryCards(totalReceivables, totalPayables, customerCount),
           const SizedBox(height: 24),
           Text(
-            'පාරිභෝගික ශේෂ සාරාංශය', // Customer Balance Summary
+            tr('පාරිභෝගික ශේෂ සාරාංශය',
+                'Customer balances'), // Customer Balance Summary
             style: AppTextStyles.titleMedium.copyWith(
               fontWeight: FontWeight.bold,
               fontSize: 20,
@@ -137,7 +140,8 @@ class _CustomerReportScreenState extends State<CustomerReportScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'මුළු පාරිභෝගිකයින් සංඛ්‍යාව', // KEEP for now or move
+                    tr('මුළු පාරිභෝගිකයින් සංඛ්‍යාව',
+                        'Total customers'), // KEEP for now or move
                     style: AppTextStyles.bodyMedium.copyWith(
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.bold),
@@ -209,7 +213,7 @@ class _CustomerReportScreenState extends State<CustomerReportScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),
         ),
-        child: const Center(child: Text('පාරිභෝගිකයින් නොමැත')),
+        child: Center(child: Text(tr('පාරිභෝගිකයින් නොමැත', 'No customers'))),
       );
     }
 
@@ -283,7 +287,9 @@ class _CustomerReportScreenState extends State<CustomerReportScreen> {
                   ),
                 ),
                 Text(
-                  isReceivable ? 'ලැබිය යුතු' : 'ගෙවිය යුතු',
+                  isReceivable
+                      ? tr('ලැබිය යුතු', 'To receive')
+                      : tr('ගෙවිය යුතු', 'To pay'),
                   style: TextStyle(
                     fontSize: 12,
                     color: isReceivable ? AppColors.success : AppColors.error,

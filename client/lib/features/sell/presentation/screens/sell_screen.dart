@@ -151,7 +151,7 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
           DropdownButtonFormField<ItemType>(
             initialValue: state.selectedItemType,
             decoration: InputDecoration(
-              labelText: 'වර්ගය', // Item Type
+              labelText: tr('වර්ගය', 'Type'), // Item Type
               prefixIcon: const Icon(Icons.category, color: AppColors.cardSell),
               border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -189,7 +189,8 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
             initialValue: state.selectedStockItem,
             isExpanded: true,
             decoration: InputDecoration(
-              labelText: 'තොගයෙන් තෝරන්න', // Select Variety from Stock
+              labelText: tr('තොගයෙන් තෝරන්න',
+                  'Choose from stock'), // Select Variety from Stock
               prefixIcon: const Icon(Icons.grass, color: AppColors.cardSell),
               border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -212,7 +213,8 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
                   children: [
                     Expanded(
                       child: Text(
-                        '${item.itemName} (${item.currentQuantity}kg ඉතිරිව ඇත)',
+                        tr('${item.itemName} (${item.currentQuantity}kg ඉතිරිව ඇත)',
+                            '${item.itemName} (${item.currentQuantity}kg left)'),
                         style: const TextStyle(
                             fontWeight: FontWeight.w500, fontSize: 13),
                         overflow: TextOverflow.ellipsis,
@@ -242,7 +244,8 @@ class _SellScreenState extends State<SellScreen> with WidgetsBindingObserver {
                 fontSize: 18,
                 color: AppColors.success),
             decoration: InputDecoration(
-              labelText: '${SiStrings.sellingPrice} (රු/kg)',
+              labelText: tr('${SiStrings.sellingPrice} (රු/kg)',
+                  '${SiStrings.sellingPrice} (Rs/kg)'),
               prefixIcon:
                   const Icon(Icons.payments_outlined, color: AppColors.success),
               border: OutlineInputBorder(

@@ -60,7 +60,7 @@ class HAppBar extends StatelessWidget implements PreferredSizeWidget {
                 child: Row(
                   children: [
                     // Back button
-                    if (showBack) 
+                    if (showBack)
                       _AnimatedBackButton(
                         onBack: onBack,
                       ),
@@ -88,7 +88,8 @@ class HAppBar extends StatelessWidget implements PreferredSizeWidget {
                                   Text(
                                     subtitle!,
                                     style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.75),
+                                      color:
+                                          Colors.white.withValues(alpha: 0.75),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w500,
                                       letterSpacing: 0.1,
@@ -122,7 +123,7 @@ class HAppBar extends StatelessWidget implements PreferredSizeWidget {
                               tooltip: 'Refresh',
                             ),
                           ),
-                        if (actions != null) 
+                        if (actions != null)
                           ...actions!.map((a) => _tintAction(a)),
                         const SizedBox(width: 8),
                       ],
@@ -218,7 +219,9 @@ class HSliverAppBar extends StatelessWidget {
                     fontSize: 18,
                     letterSpacing: -0.2,
                     shadows: transparent
-                        ? const [Shadow(color: Color(0x66000000), blurRadius: 8)]
+                        ? const [
+                            Shadow(color: Color(0x66000000), blurRadius: 8)
+                          ]
                         : null,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -231,7 +234,9 @@ class HSliverAppBar extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                     letterSpacing: 0.1,
                     shadows: transparent
-                        ? const [Shadow(color: Color(0x66000000), blurRadius: 6)]
+                        ? const [
+                            Shadow(color: Color(0x66000000), blurRadius: 6)
+                          ]
                         : null,
                   ),
                   overflow: TextOverflow.ellipsis,

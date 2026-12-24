@@ -1,3 +1,4 @@
+import '../../core/constants/si_strings.dart';
 import 'package:flutter/material.dart';
 
 // SyncEngine removed from API-first path; using status model only
@@ -195,19 +196,21 @@ class SyncStatusIndicator extends StatelessWidget {
   String _getLabel(SyncStatusModel status) {
     switch (status.state) {
       case SyncState.syncing:
-        return 'sync කරමින්...';
+        return tr('sync කරමින්...', 'Syncing...');
       case SyncState.success:
-        return 'syncයි';
+        return tr('syncයි', 'Synced');
       case SyncState.error:
-        return 'sync දෝෂයක්';
+        return tr('sync දෝෂයක්', 'Sync problem');
       case SyncState.offline:
-        return 'නොබැඳි (Offline)';
+        return tr('නොබැඳි (Offline)', 'Offline');
       case SyncState.paused:
-        return 'නතර කර ඇත';
+        return tr('නතර කර ඇත', 'Paused');
       case SyncState.cancelled:
-        return 'අවලංගුයි';
+        return tr('අවලංගුයි', 'Cancelled');
       case SyncState.idle:
-        return status.hasPending ? 'බලාපොරොත්තුවෙන්' : 'syncයි';
+        return status.hasPending
+            ? tr('බලාපොරොත්තුවෙන්', 'Waiting')
+            : tr('syncයි', 'Synced');
     }
   }
 
@@ -256,7 +259,8 @@ class SyncDetailsSheet extends StatelessWidget {
             ),
           ),
 
-          const Text('sync තත්ත්වය', style: AppTextStyles.h5), // Sync Status
+          Text(tr('sync තත්ත්වය', 'Sync status'),
+              style: AppTextStyles.h5), // Sync Status
           const SizedBox(height: AppDimensions.paddingL),
 
           // Status icon
@@ -283,25 +287,26 @@ class SyncDetailsSheet extends StatelessWidget {
           const SizedBox(height: AppDimensions.paddingL),
 
           // Details
-          _buildDetailRow(
-              'තත්ත්වය', _getStatusText(), _getStatusColor()), // Status
+          _buildDetailRow(tr('තත්ත්වය', 'Status'), _getStatusText(),
+              _getStatusColor()), // Status
 
           if (status.lastSyncTime != null)
             _buildDetailRow(
-              'අවසන් වරට sync කළේ', // Last Synced
+              tr('අවසන් වරට sync කළේ', 'Last synced'), // Last Synced
               Formatters.relativeTime(status.lastSyncTime!),
               AppColors.textSecondary,
             ),
 
           _buildDetailRow(
-            'බලාපොරොත්තුවෙන් පවතින වෙනස්කම්', // Pending Changes
-            'අයිතම ${status.pendingCount}',
+            tr('බලාපොරොත්තුවෙන් පවතින වෙනස්කම්',
+                'Changes waiting'), // Pending Changes
+            tr('අයිතම ${status.pendingCount}', '${status.pendingCount} items'),
             status.hasPending ? AppColors.warning : AppColors.success,
           ),
 
           if (status.hasError && status.errorMessage != null)
             _buildDetailRow(
-              'දෝෂය', // Error
+              tr('දෝෂය', 'Problem'), // Error
               status.errorMessage!,
               AppColors.error,
             ),
@@ -325,8 +330,8 @@ class SyncDetailsSheet extends StatelessWidget {
                       )
                     : const Icon(Icons.sync),
                 label: Text(status.isSyncing
-                    ? 'sync කරමින්...'
-                    : 'දැන් sync කරන්න'), // Sync Now
+                    ? tr('sync කරමින්...', 'Syncing...')
+                    : tr('දැන් sync කරන්න', 'Sync now')), // Sync Now
               ),
             ),
 
@@ -367,19 +372,21 @@ class SyncDetailsSheet extends StatelessWidget {
   String _getStatusText() {
     switch (status.state) {
       case SyncState.syncing:
-        return 'sync කරමින්...';
+        return tr('sync කරමින්...', 'Syncing...');
       case SyncState.success:
-        return 'සියලු දත්ත syncයි';
+        return tr('සියලු දත්ත syncයි', 'Everything is synced');
       case SyncState.error:
-        return 'syncය අසාර්ථකයි';
+        return tr('syncය අසාර්ථකයි', 'Sync failed');
       case SyncState.offline:
-        return 'නොබැඳි (Offline) ක්‍රමය';
+        return tr('නොබැඳි (Offline) ක්‍රමය', 'Offline mode');
       case SyncState.paused:
-        return 'නතර කර ඇත';
+        return tr('නතර කර ඇත', 'Paused');
       case SyncState.cancelled:
-        return 'අවලංගු කර ඇත';
+        return tr('අවලංගු කර ඇත', 'Cancelled');
       case SyncState.idle:
-        return status.hasPending ? 'වෙනස්කම් බලාපොරොත්තුවෙන්' : 'යාවත්කාලීනයි';
+        return status.hasPending
+            ? tr('වෙනස්කම් බලාපොරොත්තුවෙන්', 'Changes waiting')
+            : tr('යාවත්කාලීනයි', 'Up to date');
     }
   }
 

@@ -176,13 +176,12 @@ CompanySchema.set("toJSON", { virtuals: true });
 CompanySchema.set("toObject", { virtuals: true });
 
 // Pre-save middleware to validate subscription dates
-CompanySchema.pre("save", function (next) {
+CompanySchema.pre("save", function () {
 	if (this.subscription && this.subscription.startDate && this.subscription.endDate) {
 		if (this.subscription.startDate >= this.subscription.endDate) {
-			return next(new Error("Subscription end date must be after start date"));
+			throw new Error("Subscription end date must be after start date");
 		}
 	}
-	next();
 });
 
 // Method to check if company can add more users

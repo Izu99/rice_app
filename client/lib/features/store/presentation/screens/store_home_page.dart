@@ -40,7 +40,8 @@ class _StoreHomeBody extends StatelessWidget {
                   const SizedBox(height: 16),
                   _buildWelcomeBanner(),
                   const SizedBox(height: 24),
-                  _buildSectionChip('ප්‍රධාන කාණ්ඩ · Categories'),
+                  _buildSectionChip(
+                      tr('ප්‍රධාන කාණ්ඩ · Categories', 'Categories')),
                   const SizedBox(height: 14),
                   _buildCategoryGrid(context),
                   const SizedBox(height: 24),
@@ -59,7 +60,7 @@ class _StoreHomeBody extends StatelessWidget {
     return HSliverAppBar(
       pinned: true,
       onRefresh: () => context.read<StoreCubit>().loadStats(),
-      title: 'සහල් වෙළෙඳපොළ',
+      title: tr('සහල් වෙළෙඳපොළ', 'Rice marketplace'),
       subtitle: 'Rice Marketplace',
     );
   }
@@ -93,24 +94,36 @@ class _StoreHomeBody extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.storefront_rounded, color: Colors.white, size: 20),
+                  const Icon(Icons.storefront_rounded,
+                      color: Colors.white, size: 20),
                   const SizedBox(width: 8),
                   Text(
                     SiStrings.liveMarketplace,
-                    style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w500),
+                    style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
               state.status == StoreStatus.loading
-                  ? const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)))
+                  ? const Center(
+                      child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                              color: Colors.white, strokeWidth: 2)))
                   : Row(
                       children: [
-                        _buildStatPill(Icons.inventory_2_rounded, '$total', SiStrings.listingsWord),
+                        _buildStatPill(Icons.inventory_2_rounded, '$total',
+                            SiStrings.listingsWord),
                         const SizedBox(width: 10),
-                        _buildStatPill(Icons.business_rounded, '$companies', SiStrings.companiesWord),
+                        _buildStatPill(Icons.business_rounded, '$companies',
+                            SiStrings.companiesWord),
                         const SizedBox(width: 10),
-                        _buildStatPill(Icons.location_on_rounded, '$districts', SiStrings.districtsWord),
+                        _buildStatPill(Icons.location_on_rounded, '$districts',
+                            SiStrings.districtsWord),
                       ],
                     ),
             ],
@@ -134,9 +147,13 @@ class _StoreHomeBody extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               value,
-              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold),
             ),
-            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+            Text(label,
+                style: const TextStyle(color: Colors.white70, fontSize: 10)),
           ],
         ),
       ),
@@ -203,13 +220,16 @@ class _StoreHomeBody extends StatelessWidget {
           crossAxisSpacing: 6,
           mainAxisSpacing: 8,
           childAspectRatio: 0.63,
-          children: categories.map((c) => _buildCategoryItem(context, c, state)).toList(),
+          children: categories
+              .map((c) => _buildCategoryItem(context, c, state))
+              .toList(),
         );
       },
     );
   }
 
-  Widget _buildCategoryItem(BuildContext context, _CategoryItem cat, StoreState state) {
+  Widget _buildCategoryItem(
+      BuildContext context, _CategoryItem cat, StoreState state) {
     final count = state.categoryCounts[cat.category] ?? 0;
     return GestureDetector(
       onTap: () => Navigator.push(
@@ -233,7 +253,8 @@ class _StoreHomeBody extends StatelessWidget {
             decoration: BoxDecoration(
               color: cat.color.withValues(alpha: 0.12),
               shape: BoxShape.circle,
-              border: Border.all(color: cat.color.withValues(alpha: 0.25), width: 1.5),
+              border: Border.all(
+                  color: cat.color.withValues(alpha: 0.25), width: 1.5),
             ),
             child: Center(child: Icon(cat.icon, color: cat.color, size: 24)),
           ),
@@ -243,14 +264,19 @@ class _StoreHomeBody extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2C2C3E), height: 1.2),
+            style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF2C2C3E),
+                height: 1.2),
           ),
           Text(
             cat.enLabel,
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 9, color: Colors.grey, height: 1.2),
+            style:
+                const TextStyle(fontSize: 9, color: Colors.grey, height: 1.2),
           ),
           const SizedBox(height: 3),
           Container(
@@ -261,7 +287,8 @@ class _StoreHomeBody extends StatelessWidget {
             ),
             child: Text(
               '$count',
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: cat.color),
+              style: TextStyle(
+                  fontSize: 10, fontWeight: FontWeight.bold, color: cat.color),
             ),
           ),
         ],
@@ -289,7 +316,10 @@ class _StoreHomeBody extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
           boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 4)),
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 4)),
           ],
         ),
         child: Row(
@@ -300,7 +330,8 @@ class _StoreHomeBody extends StatelessWidget {
                 color: AppColors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.info_outline_rounded, color: AppColors.primary, size: 22),
+              child: const Icon(Icons.info_outline_rounded,
+                  color: AppColors.primary, size: 22),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -309,7 +340,10 @@ class _StoreHomeBody extends StatelessWidget {
                 children: [
                   Text(
                     SiStrings.listYourProductsTitle,
-                    style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark, fontSize: 13),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.primaryDark,
+                        fontSize: 13),
                   ),
                   const SizedBox(height: 2),
                   Text(
@@ -319,7 +353,8 @@ class _StoreHomeBody extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.primary, size: 20),
+            const Icon(Icons.chevron_right_rounded,
+                color: AppColors.primary, size: 20),
           ],
         ),
       ),
